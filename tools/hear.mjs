@@ -94,6 +94,7 @@ const guns = await record('busy-guns', secs / 2);
 await volumes(0, 0, 0);
 await page.waitForTimeout(2500);
 check('all three down is silent', await level() < 0.002);
+await volumes(0.5, 0.8, 0.7);
 const gap = 20 * Math.log10(guns.rms / band.rms);
 console.log(`the guns are ${gap.toFixed(1)} dB over the band`);
 check('neither the band nor the guns drown the other', gap > -4 && gap < 10);

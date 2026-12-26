@@ -4,6 +4,7 @@ import { BUILDS, FIRE, LAY, secs, type BuildType, type CompanyId } from '../sim/
 import type { Build, Command, Dir } from '../sim/state';
 import { DX, DZ } from '../sim/state';
 import type { World } from '../sim/world';
+import { kiteSites, stringWatch } from './kites';
 
 export type Level = 'gentle' | 'steady' | 'fierce';
 
@@ -25,7 +26,7 @@ const LEVELS: Record<Level, Temper> = {
 const TASTE: Record<CompanyId, Partial<Record<BuildType, number>>> = {
   ironwrights: { longtom: 1.25, palisade: 1.4, pump: 1.2 },
   tallow: { firepot: 1.5, pump: 0.6, magazine: 1.3 },
-  kitehands: { swivel: 1.4, longtom: 0.8 },
+  kitehands: { swivel: 1.05, longtom: 0.9, kite: 1.3 },
 };
 
 const FAR = 1e6;
@@ -172,6 +173,7 @@ export class Captain {
     const foeHalls = s.players.filter(p => p.alive && p.team !== team).flatMap(p => s.map.halls[p.id].cells);
     const lobbers = foeGuns.filter(b => b.type === 'firepot').length;
     const pots = guns.filter(b => b.type === 'firepot').length;
+    const kiteSite = kiteSites(w, this.player), watch = stringWatch(w, this.player);
     let best: { cmd: Command & { do: 'build' }; score: number } | null = null;
 
     const offer = (type: BuildType, cell: number, dir: Dir, value: number) => {
@@ -217,7 +219,8 @@ export class Captain {
           }
         const hall = foeHalls.some(h => w.dist(h, c) <= 4.5) ? 9 : 0;
         const crowd = guns.filter(g => g.type === 'swivel' && w.dist(g.cell, c) < 3).length;
-        offer('swivel', c, 0, Math.min(near, 12) + hall + Math.min(planks * 0.4, 3) + front - danger - crowd * 0.8);
+        offer('swivel', c, 0, Math.min(near, 12) + hall + Math.min(planks * 0.4, 3) + front + watch(c) - danger - crowd * 0.8);
+        offer('kite', c, 0, kiteSite(c) - danger * 1.5);
 
         // Long Tom
         for (let d = 0; d < 4; d++) {
@@ -256,7 +259,7 @@ export class Captain {
       if (!calm && danger > 0)
         for (const g of guns)
           for (const f of foeGuns) {
-            if (f.type === 'firepot') continue;
+            if (f.type === 'firepot' || f.type === 'kite') continue;
             if (f.type === 'longtom' ? !inLine(f, g.cell) : w.dist(f.cell, g.cell) > 4.5) continue;
             if (w.dist(g.cell, c) > 1.5 || w.dist(f.cell, c) >= w.dist(f.cell, g.cell)) continue;
             const dx = w.x(f.cell) - w.x(c), dz = w.z(f.cell) - w.z(c);

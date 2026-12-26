@@ -78,6 +78,20 @@ export interface Shot {
   to: number;
   born: number;
   lands: number;
+  string?: number; // the kite whose string it is aimed at
+}
+
+export interface Kite {
+  id: number;
+  owner: number;
+  post: number; // id of the build that flies it, or -1 if that went while a new kite was being sewn
+  cell: number; // where that build stands
+  x: number; z: number;
+  phase: 'home' | 'out' | 'back' | 'sewing';
+  to: number; // cell it is flying to, or was last; -1 at first
+  bombs: number;
+  string: number; // hits the string can still take
+  timer: number;
 }
 
 export interface HandSlot { piece: PieceType | null; dealAt: number }
@@ -122,6 +136,7 @@ export interface State {
   pieces: Record<number, Piece>;
   trundlers: Trundler[];
   shots: Shot[];
+  kites: Kite[];
   winner: number; // team, or -1
 }
 
@@ -150,6 +165,9 @@ export type SimEvent =
   | { e: 'splat'; cell: number; owner: number }
   | { e: 'cutoff'; cell: number; owner: number }
   | { e: 'hallhit'; player: number; hp: number }
+  | { e: 'launch'; cell: number; owner: number }
+  | { e: 'snag'; cell: number; owner: number } // a string is hit but holds
+  | { e: 'cut'; kite: number; cell: number; owner: number; by: number } // a kite is lost; `by` is -1 if its post went
   /** `heir` is the partner who takes over the bridges and guns, or -1 if they fall. */
   | { e: 'hallfell'; player: number; heir: number }
   | { e: 'gift'; from: number; to: number; amount: number }

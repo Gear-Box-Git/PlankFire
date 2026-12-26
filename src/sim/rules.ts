@@ -7,7 +7,7 @@ export const TICKS = 20; // simulation steps per second
 export const secs = (s: number) => Math.round(s * TICKS);
 
 export type PieceType = 'straight' | 'elbow' | 'fork' | 'deck' | 'draw' | 'iron';
-export type BuildType = 'swivel' | 'longtom' | 'firepot' | 'palisade' | 'pump' | 'magazine';
+export type BuildType = 'swivel' | 'longtom' | 'firepot' | 'palisade' | 'pump' | 'magazine' | 'kite';
 export type CompanyId = 'ironwrights' | 'tallow' | 'kitehands';
 
 export const PIECES: Record<PieceType, { name: string; blurb: string; weight: number; slots: number }> = {
@@ -22,7 +22,8 @@ export const PIECES: Record<PieceType, { name: string; blurb: string; weight: nu
 export interface BuildRule {
   name: string; blurb: string; beatenBy: string;
   cost: number; hp: number; time: number;
-  gun?: { min: number; range: number; damage: number; reload: number; hall: number; flight: number; lob?: boolean; line?: boolean };
+  only?: CompanyId; // no other company can build it
+  gun?: { min: number; range: number; damage: number; reload: number; hall: number; flight: number; lob?: boolean; line?: boolean; kite?: boolean };
 }
 
 export const BUILDS: Record<BuildType, BuildRule> = {
@@ -53,28 +54,35 @@ export const BUILDS: Record<BuildType, BuildRule> = {
     name: 'Magazine', cost: 3, hp: 25, time: 3,
     blurb: 'Keeps guns within 4 tiles firing even when cut off.', beatenBy: 'one good hit; it blows up everything beside it',
   },
+  kite: {
+    name: 'Kite post', cost: 4, hp: 30, time: 6, only: 'kitehands',
+    blurb: 'Flies a kite up to 9 tiles, over walls and guns, to drop small bombs behind the line.', beatenBy: 'Swivels under the string: a few hits cut it',
+    // reload is the time between bombs over a target; see KITE for the rest of a flight.
+    gun: { min: 3, range: 9, damage: 10, reload: 1.6, hall: 0.3, flight: 0, kite: true },
+  },
 };
 
 export interface CompanyRule {
   name: string; leader: string; blurb: string; color: number;
   ironWeight: number; ironSlots: number; pitchBurn: number;
+  layTime: number; // share of the usual time to lay a span
 }
 
 export const COMPANIES: Record<CompanyId, CompanyRule> = {
   ironwrights: {
     name: 'The Ironwrights', leader: 'Dame Ottoline Grist', color: 0x1f63a8,
     blurb: 'Slow and hard to shift. Dealt iron twice as often, and theirs holds two guns.',
-    ironWeight: 2, ironSlots: 2, pitchBurn: 0,
+    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1,
   },
   tallow: {
     name: 'The Tallow Company', leader: 'Big Tam Carrow', color: 0xb5281c,
     blurb: 'They would burn their own bridge to win. Their pitch keeps burning, even on iron.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 8,
+    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1,
   },
   kitehands: {
     name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
-    blurb: 'Light and quick. Their kites drop small bombs behind the front line.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 0,
+    blurb: 'Light and quick. Their spans go down faster, and their kites drop bombs behind the line until a string is cut.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9,
   },
 };
 
@@ -96,6 +104,20 @@ export const FIRE = {
   wet: 6, // a doused plank will not catch again for this long
   pumpRange: 3,
   pumpEvery: 1.6, // one tile doused this often
+};
+
+export const KITE = {
+  speed: 2.6,
+  bombs: 3, // dropped in one flight
+  fall: 0.6, // seconds for a bomb to reach the ground
+  splash: 1.1, // trundlers this close to a bomb are knocked down
+  stun: 4, // seconds before they get up
+  rearm: 6, // seconds at the post between flights
+  string: 3, // Swivel hits that cut it
+  sew: 20, // seconds to make a new kite after that
+  look: 0.5, // it thinks again about its target this often
+  loyalty: 6, // how much it prefers the target it already has
+  shy: 9, // how much each Swivel over the way puts it off
 };
 
 export const BLAST = { damage: 70, radius: 1.5, ignite: 2.3, hall: 8 };

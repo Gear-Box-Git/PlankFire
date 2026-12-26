@@ -10,7 +10,7 @@ export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: Buil
 /** How much timber one press hands to a partner. */
 export const GIFT = 5;
 
-export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine'];
+export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine', 'kite'];
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);

@@ -305,6 +305,13 @@ export function buildModel(type: BuildType, company: Livery): THREE.Group {
       k.add(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), at(0, 0.34, 0).scale(new THREE.Vector3(1, 0.68, 1)), team);
       k.ball(0.07, 0, 0.7, 0, 0xc9a26a, 1, false, 6);
       for (const [x, z] of [[-0.38, 0.36], [-0.2, 0.46]]) k.tube(0.1, 0.1, 0.22, x, 0.11, z, 0x8a5a2c, [0, 0, 0], 8);
+    } else if (type === 'kite') {
+      k.tube(0.42, 0.45, 0.1, 0, 0.05, 0, team, [0, 0, 0], 14);
+      k.tube(0.07, 0.09, 0.4, 0, 0.3, 0, 0xb98045, [0, 0, 0], 7);
+      for (const [x, z] of [[-0.3, -0.24], [-0.16, -0.36], [-0.34, -0.06]]) {
+        k.ball(0.085, x, 0.17, z, 0x2a1d18, 1, false, 7);
+        k.box(0.025, 0.08, 0.025, x, 0.27, z, 0xe6dcc6);
+      }
     } else {
       // Long Tom's carriage never turns, so it all goes in the base except the barrel, which recoils.
       for (const z of [-0.2, 0.2]) k.box(0.86, 0.2, 0.09, -0.08, 0.26, z, team);
@@ -338,12 +345,43 @@ export function buildModel(type: BuildType, company: Livery): THREE.Group {
     } else if (type === 'pump') {
       k.box(0.95, 0.05, 0.06, -0.05, 0.86, 0, 0xc98f4c, [0, 0, 0.14]);
       k.tube(0.035, 0.06, 0.4, 0.42, 0.66, 0, 0xc98f4c, [0, 0, -0.9], 6);
+    } else if (type === 'kite') {
+      // A reel of string between two caps, with a crank.
+      k.ball(0.2, 0, 0.62, 0, team);
+      k.tube(0.215, 0.215, 0.1, 0, 0.62, 0, CREAM, [Math.PI / 2, 0, 0], 12);
+      k.tube(0.02, 0.02, 0.2, 0, 0.62, 0.24, 0x2c2018, [Math.PI / 2, 0, 0], 5);
+      k.box(0.04, 0.17, 0.04, 0, 0.68, 0.33, 0x2c2018);
+      k.tube(0.03, 0.045, 0.16, 0.06, 0.86, 0, 0x2c2018, [0, 0, -0.4], 6);
     }
     return k.build();
   });
   turret.name = 'turret';
   out.add(base, turret);
   return out;
+}
+
+const CREAM = 0xe9dfc6;
+
+/** A diamond of four cloth panels on crossed sticks, nose toward +x, with a tail of bows. */
+export function kiteModel(company: Livery): THREE.Group {
+  return once(`kite ${company}`, () => {
+    const k = new Kit(), team = colorOf(company);
+    const nose = [0.62, 0, 0], tail = [-0.78, 0, 0], left = [0.1, 0.1, -0.62], right = [0.1, 0.1, 0.62], keel = [0.1, -0.12, 0];
+    const panel = (a: number[], b: number[], color: number) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...keel, ...b, ...a, ...keel], 3)); // both faces
+      k.add(g, at(0, 0, 0), color);
+    };
+    panel(nose, right, team); panel(right, tail, CREAM); panel(tail, left, team); panel(left, nose, CREAM);
+    k.box(1.4, 0.03, 0.035, -0.08, 0.0, 0, BEAM);
+    for (const s of [-1, 1]) k.box(0.035, 0.03, 0.64, 0.1, 0.03, s * 0.31, BEAM, [-s * 0.17, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      const x = -0.92 - i * 0.17, y = -0.05 - i * 0.05, z = Math.sin(i * 1.4) * 0.07;
+      k.box(0.17, 0.02, 0.02, x + 0.05, y + 0.01, z, CREAM);
+      k.ball(0.055, x, y, z, i % 2 ? CREAM : team, 1, false, 6);
+    }
+    return k.build();
+  });
 }
 
 export function scrapModel(): THREE.Group {

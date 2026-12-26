@@ -1,6 +1,10 @@
 export interface Settings {
   volume: number;
   music: number;
+  effects: number;
+  /** Wind, gulls and burning. */
+  ambience: number;
+  mute: boolean;
   /** Screen pixels to one drawn pixel. */
   pixel: number;
   /** The first-battle tips have been seen. */
@@ -19,7 +23,7 @@ export interface Settings {
 }
 
 const KEY = 'plankfire.settings';
-export const FRESH: Readonly<Settings> = { volume: 0.7, music: 0.5, pixel: 2, taught: false, size: 1, scroll: 1, edge: false, shake: true, full: false, keys: {} };
+export const FRESH: Readonly<Settings> = { volume: 0.7, music: 0.5, effects: 0.8, ambience: 0.7, mute: false, pixel: 2, taught: false, size: 1, scroll: 1, edge: false, shake: true, full: false, keys: {} };
 
 /** What was stored, with anything missing or of the wrong kind put back to its usual value. */
 export function readSettings(text: string | null): Settings {

@@ -19,6 +19,7 @@ export const BUILD_ICONS: Record<BuildType, string> = {
   palisade: svg('<g fill="#b98045" stroke="#33231a"><path d="M14 48V12l5-5 5 5v36zM25 48V10l5-5 5 5v38zM36 48V12l5-5 5 5v36zM47 48V10l5-5 5 5v38z"/></g><path d="M12 24H60M12 38H60" stroke="#6b7484" stroke-width="3"/>'),
   pump: svg('<path d="M16 26H54V42H16Z" fill="#5a89c4"/><g fill="#a9713a"><circle cx="24" cy="45" r="6"/><circle cx="46" cy="45" r="6"/></g><path d="M14 16L58 8M36 12V26" stroke="#c98f4c" stroke-width="5"/><path d="M58 24Q70 14 74 34" stroke="#e8f8ff" stroke-width="4" fill="none"/>'),
   magazine: svg('<path d="M22 28H56V48H22Z" fill="#8a94a2"/><path d="M14 30Q38 -8 64 30Z" fill="#c8402f"/><path d="M36 34H44V48H36Z" fill="#33231a"/>'),
+  kite: svg('<path d="M50 3L74 17L46 32L30 13Z" fill="#d09a22"/><path d="M50 3L49 17L74 17ZM30 13L49 17L46 32Z" fill="#e9dfc6"/><path d="M46 32Q38 38 28 34" stroke="#d09a22" stroke-width="3" stroke-dasharray="4 3" fill="none"/><path d="M49 18Q36 30 18 42" stroke="#e9dfc6" stroke-width="1.5" fill="none"/><ellipse cx="16" cy="48" rx="13" ry="4" fill="#d09a22"/><circle cx="16" cy="40" r="6" fill="#d09a22"/>'),
 };
 
 export const AXE = svg('<path d="M26 48L50 10" stroke="#c98f4c" stroke-width="6"/><path d="M40 6Q64 8 62 32Q52 22 38 24Z" fill="#aab4c2"/>');
