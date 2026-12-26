@@ -4,10 +4,11 @@ import { BattleView, type Ghost } from '../render/view';
 import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
 import type { Command, Dir, GameMap } from '../sim/state';
 import { World } from '../sim/world';
-import { BUILD_ORDER, GIFT, Hud, type Tool } from '../ui/hud';
+import { BUILD_ORDER, el, GIFT, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { actionFor, kbd, type Action } from './keys';
 import { Coach } from './coach';
+import type { Feed } from './feed';
 import type { SavedBattle } from './saves';
 import { settings } from './settings';
 import { escapeHtml, sides, type Side } from './sides';
@@ -75,18 +76,22 @@ export class Battle {
   private coach: Coach | null;
   readonly sides: Side[];
   private warned = new Map<string, number>();
+  private why = ''; // what to say if the last order is refused
+  private halt = el('div', 'panel halt');
   private off = new AbortController();
   /** The player at this screen. */
   readonly me: number;
 
-  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void, saved?: SavedBattle) {
+  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void, saved?: SavedBattle, private feed: Feed | null = null) {
     this.id = saved?.id ?? newId();
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
-    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style });
+    const given = saved?.state ?? feed?.adopt();
+    this.world = given ? new World(given) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style });
     view.setWorld(this.world);
     let mind = 0;
-    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
+    // With a feed, the computer's orders come through it too.
+    this.captains = feed ? [] : plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, plan.seats.map(s => !!s.name), {
       give: to => { this.order({ do: 'give', to, amount: GIFT }, `You need ${GIFT} timber to give`); },
@@ -100,6 +105,9 @@ export class Battle {
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
     if (saved) { view.look.set(...saved.look); view.zoom = saved.zoom; this.speed = saved.speed; }
+    this.halt.hidden = true;
+    this.hud.root.append(this.halt);
+    this.hud.root.classList.toggle('live', !!feed); // everyone's clock is the same: no changing the speed
     this.listen(onPause);
   }
 
@@ -127,6 +135,7 @@ export class Battle {
   }
 
   private order(cmd: Command, why = ''): boolean {
+    if (this.feed) { this.feed.order(cmd); this.why = why; return true; } // whether it is allowed shows when it comes back
     const ok = this.world.issue(this.me, cmd);
     if (!ok) { this.sound.refuse(); if (why) this.hud.say(why); }
     return ok;
@@ -285,7 +294,7 @@ export class Battle {
   }
 
   /** Watch a hall come down, then show the end screen. */
-  private finish(won: boolean, fell: number) {
+  finish(won: boolean, fell: number) {
     if (this.over) return;
     this.over = true;
     this.onOver?.(won);
@@ -295,12 +304,22 @@ export class Battle {
     setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
   }
 
-  private advance(dt: number) {
-    const w = this.world;
-    this.lag = Math.min(this.lag + dt * TICKS * this.speed, 8);
+  /** Run the match without drawing it: `frame` does this, and online play while the window is hidden. */
+  advance(dt: number) {
+    const w = this.world, { feed } = this;
+    this.lag = feed ? Math.min(this.lag + feed.pace(dt), 60) : Math.min(this.lag + dt * TICKS * this.speed, 8);
+    const fresh = feed?.adopt();
+    if (fresh) {
+      w.state = fresh;
+      w.refresh();
+      this.view.setWorld(w);
+    }
     while (this.lag >= 1 && !this.over) {
+      const orders = feed ? feed.next(w) : [];
+      if (!orders) { this.lag = 1; break; }
       this.lag--;
       for (const c of this.captains) for (const cmd of c.think(w)) w.issue(c.player, cmd);
+      for (const [player, cmd] of orders) if (!w.issue(player, cmd) && player === this.me) { this.sound.refuse(); if (this.why) this.hud.say(this.why); }
       w.step();
       const events = w.drain(), alive = w.state.players[this.me].alive;
       this.view.handle(events);
@@ -343,6 +362,9 @@ export class Battle {
     this.aim();
     this.canvas.style.cursor = this.drag && this.drag.moved > 5 ? 'grabbing' : this.tool ? 'crosshair' : 'default';
     this.hud.describe(this.paused ? null : this.describe());
+    const halt = this.over ? null : (this.feed?.waiting ?? null);
+    this.halt.hidden = !halt;
+    if (halt && this.halt.textContent !== halt) this.halt.textContent = halt;
     this.hud.update(this.world, this.me, this.tool, this.speed, this.paused);
     this.view.draw(this.paused ? 0 : dt, this.over ? 0 : Math.min(1, this.lag));
   }

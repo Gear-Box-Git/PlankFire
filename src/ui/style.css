@@ -70,3 +70,13 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 .columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-items: start; } .columns > h2, .columns > .row:last-child { grid-column: 1 / -1; } .columns > .row:last-child { margin-bottom: 0; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 26px; margin-bottom: 14px; }
 .sheet .keys label { grid-template-columns: 1fr 112px; margin: 0; } .keys button { padding: 3px 6px; }
+
+.live .corner button:first-child { display: none; }
+.halt { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 800; }
+.sheet input.text { font: 700 19px "Alegreya Sans"; padding: 7px 10px; color: #2c1f14; background: #efe3c8; border: 2px solid var(--brass); }
+.sheet input.code { text-transform: uppercase; letter-spacing: .2em; width: 10em; }
+.sheet .bigcode { font: 700 46px/1 Grenze, serif; letter-spacing: .12em; user-select: text; }
+.seats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 14px; }
+.seats button { text-align: left; display: block; width: 100%; } .seats small { display: block; font-weight: 700; opacity: .85; }
+.seats .ironwrights { background: #1f4f6c; } .seats .tallow { background: #7c2a1f; } .seats .kitehands { background: #7d5c12; } .seats .me { border-color: #fff; } .seats button:disabled { opacity: 1; }
+.seats button.empty { opacity: .7; }

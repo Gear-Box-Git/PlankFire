@@ -12,6 +12,7 @@ src/render/   draws a World; never changes it
 src/audio/    sound and music, made from oscillators
 src/ui/       page overlay: tray, clock, icons, styles
 src/game/     one battle on screen: input, aiming help, tips, settings
+src/net/      playing with other people: rooms, lines, keeping copies in step
 src/menus/    every screen that covers the battle
 src/main.ts   starts battles, and the frame loop
 electron/     the desktop window
@@ -43,3 +44,18 @@ Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -
 `BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival. `plan.style` picks a kind of scattered map. `src/game/lineup.ts` has the usual seat plans, and `src/game/livery.ts` decides who wears which colour: models take a `Livery`, not a company.
 
 Maps come from `buildMap(plan, rng)`. `mirror: 'turn'` makes two sides, `'cross'` four corners, and `'none'` leaves every island where the plan puts it, with `home` giving the player's number.
+
+## Playing with others
+
+`src/net` is four layers, each knowing only the one below:
+
+- `link.ts` is a line to everyone in a room; `trystero.ts` is the real one, and `tests/hub.ts` a make-believe one with delays and breaks.
+- `messages.ts` lists everything that is ever sent, and `RULES`, a fingerprint of the rules. Two games with different rules refuse each other. If you change what an order means without touching `rules.ts` or `pieces.ts`, raise the number in it.
+- `match.ts` keeps one battle the same everywhere. It is a `Feed` (`src/game/feed.ts`): `Battle` asks it how fast to run and which orders come next.
+- `session.ts` is the lobby, and what happens between battles.
+
+**How a battle stays the same.** Only orders are sent. One person's game is the host. It gathers everyone's orders, closes a turn every tenth of a second, and sends it to all; everybody plays exactly those turns. The host also thinks for the computer's seats, so captains may use any arithmetic they like, but nothing in `src/sim` may. Every 5 seconds the host adds a fingerprint of the match. Whoever finds theirs differs asks for the whole state and goes on from it.
+
+**When somebody goes.** If the host goes, the next person in the list takes over and `term` goes up by one; whoever has the highest term is right. In a duel the battle waits 30 seconds for them and is then won. In larger battles the computer takes the seat until they come back, on the same line or by typing the code again. `tests/storm.test.ts` breaks lines at random and checks that everyone ends up in one battle.
+
+`node tools/twoplay.mjs` (after `npm run build`) plays two real windows against each other. With `--public` they meet the way players do; the Online play workflow runs both.

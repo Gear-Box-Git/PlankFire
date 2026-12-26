@@ -38,7 +38,13 @@ Every key but the arrows, `Space` and `Esc` can be changed under Settings.
 
 ## What is here so far
 
-This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign and multiplayer are still to come. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
+This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign is still to come. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
+
+## Playing with others
+
+Choose **Play with others**, open a room, and send its six-letter code to your friends. They choose the same and type the code. You can fight 1 against 1, 2 against 2 or a four-way war, and the computer fills empty seats. Everyone needs the same version of the game.
+
+It is free and needs no account. Games connect straight to each other, which means the people you play with could see your internet address, as in any direct call. Some office, school and phone networks do not allow it; if yours is one, try another network.
 
 ## Working on it
 
