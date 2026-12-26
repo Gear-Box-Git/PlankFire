@@ -106,7 +106,7 @@ export class Battle {
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, {
       visit: p => this.visit(p),
-      pick: t => { this.choose(t); sound.click(); },
+      pick: t => { this.choose(t); sound.pick(); },
       discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
@@ -115,6 +115,7 @@ export class Battle {
     this.coach = plan.coach && !plan.watch && !settings.taught ? new Coach(this.hud.coach) : null;
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
+    sound.open(this.world, cell => view.project(cell), this.me, { behind: plan.watch });
     if (saved) { view.look.set(...saved.look); view.zoom = saved.zoom; this.speed = saved.speed; }
     this.listen(onPause);
   }
@@ -207,7 +208,7 @@ export class Battle {
       const ways = [...new Set(this.choices.map(f => f.variant))];
       this.ways.set(piece, ways[(ways.indexOf(this.fit.variant) + by + ways.length) % ways.length]);
     }
-    this.sound.click();
+    this.sound.turn();
   }
 
   private click() {
@@ -230,7 +231,7 @@ export class Battle {
       const why = w.whyNotBuild(this.me, t.type, cell);
       if (why) { this.sound.refuse(); this.hud.say(why); return; }
       this.order({ do: 'build', type: t.type, cell, dir: this.facing(t.type, cell) });
-    } else this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch');
+    } else if (this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch') && t.kind === 'axe') this.sound.chop(this.view.project(cell));
   }
 
   private facing = (type: BuildType, cell: number): Dir => this.dir ?? guessDir(this.world, this.me, type, cell);
@@ -306,6 +307,7 @@ export class Battle {
     this.over = true;
     this.onOver?.(won);
     this.choose(null);
+    if (!this.plan.watch) this.sound.end(won);
     const w = this.world;
     if (fell !== null) {
       const hall = w.state.map.halls[fell].cells[2];
@@ -325,15 +327,15 @@ export class Battle {
       this.view.handle(events);
       for (const e of events) {
         const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
-        const at = cell >= 0 ? this.view.project(cell) : { u: 0.5, v: 0.5 };
-        this.sound.play(e, Math.max(0, 1 - Math.hypot(at.u - 0.5, at.v - 0.5) * 1.1));
+        this.sound.play(e, cell >= 0 ? this.view.project(cell) : null);
+        if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
-        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm(); });
+        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
         if (e.e === 'cutoff' && w.hostile(e.owner, this.me)) this.once('cut2', 12, () => this.hud.say('Rival guns are cut off', true));
         if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
           this.hud.hit(e.player);
-          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm(); });
+          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm('hall'); });
         }
         if (e.e === 'hallfell' && w.state.winner < 0) {
           this.hud.say(`${this.sides[e.player].whose} hall has burnt down`, w.hostile(e.player, this.me));
@@ -353,6 +355,7 @@ export class Battle {
   }
 
   frame(dt: number) {
+    this.sound.follow(this.paused, this.speed);
     if (!this.paused) this.advance(dt);
     const k = dt * 16 * settings.scroll / this.view.zoom, on = (a: Action, edge: boolean) => (this.keys.has(a) || edge ? 1 : 0);
     const { x, y } = this.pointer, edge = settings.edge && this.onPage && !this.drag && !this.plan.watch && !this.covered();
