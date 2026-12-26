@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: plankfire-windows, path: out }
-      - run: gh release view "$TAG" || gh release create "$TAG" --prerelease --title "Plankfire $TAG" --notes "Windows downloads are below."
+      - run: gh release view "$TAG" || gh release create "$TAG" --title "Plankfire $TAG" --notes "Windows downloads are below."
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', TAG: '${{ github.ref_name }}' }
       - run: gh release upload "$TAG" out/*.exe out/*.zip --clobber
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', TAG: '${{ github.ref_name }}' }

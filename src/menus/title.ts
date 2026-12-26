@@ -28,5 +28,5 @@ export const title: Screen = (s, m) => {
   if (kept.length) s.append(m.button('Saved battles', () => m.open(savedBattles), 'wide'));
   s.append(m.button('How to play', () => m.open(howTo), 'wide'), m.button('Settings', () => m.open(options), 'wide'));
   if (desktop) s.append(m.button('Quit', () => desktop!.quit(), 'wide'));
-  s.append(el('div', 'version', `Early version ${pkg.version}`));
+  s.append(el('div', 'version', `Version ${pkg.version}`));
 };
