@@ -24,7 +24,7 @@ await page.screenshot({ path: 'playtest-out/title.png' });
 await page.evaluate(([seed, company, zoom, rival]) => {
   // Two computers play, but with the full screen shown as a person would see it.
   plankfire.menus.close();
-  plankfire.start({ seed, company, rival, level: 'fierce', coach: false, watch: true });
+  plankfire.start({ seed, watch: true, seats: [company, rival].map(company => ({ company, level: 'fierce' })) });
   document.querySelector('#ui').prepend(plankfire.battle.hud.root);
   plankfire.view.zoom = zoom;
 }, [Number(seed), company, Number(zoom), rival]);

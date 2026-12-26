@@ -41,7 +41,7 @@ function start(plan: BattlePlan) {
 /** Two computers fight behind the main menu. */
 const demo = () => {
   const company = anyCompany();
-  start({ seed: newSeed(), company, rival: anyCompany(company), level: 'fierce', coach: false, watch: true });
+  start({ seed: newSeed(), watch: true, seats: [{ company, level: 'fierce' }, { company: anyCompany(company), level: 'fierce' }] });
 };
 
 function over(won: boolean) {

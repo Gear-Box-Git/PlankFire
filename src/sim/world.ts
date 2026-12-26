@@ -384,6 +384,7 @@ export class World {
     for (const p of standing) {
       if (p.hall > 0 || p === spared) continue;
       p.alive = false;
+      this.events.push({ e: 'hallfell', player: p.id });
       s.trundlers = s.trundlers.filter(t => t.owner !== p.id);
     }
     const teams = new Set(s.players.filter(p => p.alive).map(p => p.team));

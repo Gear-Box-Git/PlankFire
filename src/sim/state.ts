@@ -150,5 +150,6 @@ export type SimEvent =
   | { e: 'launch'; cell: number; owner: number }
   | { e: 'snag'; cell: number; owner: number } // a string is hit but holds
   | { e: 'cut'; kite: number; cell: number; owner: number; by: number } // a kite is lost; `by` is -1 if its post went
+  | { e: 'hallfell'; player: number }
   | { e: 'dry' }
   | { e: 'over'; winner: number };

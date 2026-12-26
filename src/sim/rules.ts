@@ -82,7 +82,7 @@ export const COMPANIES: Record<CompanyId, CompanyRule> = {
   kitehands: {
     name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
     blurb: 'Light and quick. Their spans go down faster, and their kites drop bombs behind the line until a string is cut.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.75,
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9,
   },
 };
 
