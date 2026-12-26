@@ -29,15 +29,16 @@ export class Screen {
         void main(){
           vec2 p = (vUv-.5)*span*.13 + offset*.09;
           p.x += time*.012;
-          vec2 w = vec2(fbm(p*vec2(1.,1.9)), fbm(p*vec2(1.,1.9)+19.));
-          float c = fbm(p*vec2(.9,2.2) + w*1.7);
-          // Stretched wisps lie over the big banks.
-          c = c*.78 + .3*fbm(p*vec2(2.6,11.)+w*3.) ;
-          c = smoothstep(.27,.80,c);
-          vec3 deep=vec3(.075,.115,.300), blue=vec3(.205,.300,.560), pale=vec3(.470,.545,.760), white=vec3(.770,.805,.900);
-          vec3 col = mix(deep,blue,smoothstep(0.,.36,c));
-          col = mix(col,pale,smoothstep(.34,.68,c));
-          col = mix(col,white,smoothstep(.66,1.,c));
+          vec2 w = vec2(fbm(p*vec2(1.3,2.)), fbm(p*vec2(1.3,2.)+19.));
+          float bank = smoothstep(.2,.74,fbm(p*vec2(1.2,1.9) + w*1.5));
+          // Combed wisps lie over the big banks, with bright threads where they fold.
+          float wisp = fbm(p*vec2(5.,21.)+w*4.);
+          float thread = pow(1.-abs(2.*fbm(p*vec2(1.6,3.2)+w*3.2+31.)-1.), 7.);
+          float c = bank*.8 + (wisp-.47)*.8 + thread*.16*(.3+bank);
+          vec3 deep=vec3(.080,.120,.300), blue=vec3(.225,.305,.545), pale=vec3(.500,.560,.745), white=vec3(.765,.790,.885);
+          vec3 col = mix(deep,blue,smoothstep(.02,.34,c));
+          col = mix(col,pale,smoothstep(.32,.66,c));
+          col = mix(col,white,smoothstep(.6,.95,c));
           col = mix(col, col*vec3(1.22,.93,.72)+vec3(.05,.015,0.), dry*.75);
           gl_FragColor = vec4(pow(col, vec3(2.2)), 1.);
         }`,
@@ -52,8 +53,8 @@ export class Screen {
         void main(){
           vec3 c = texture2D(map, vUv).rgb;
           c = pow(clamp(c,0.,1.), vec3(1./2.2));
-          c = mix(vec3(dot(c,vec3(.3,.59,.11))), c, 1.12);
-          c = (c-.5)*1.06+.5;
+          c = mix(vec3(dot(c,vec3(.3,.59,.11))), c, 1.04);
+          c = (c-.5)*1.08+.5;
           float steps = 17.;
           c = floor(c*steps + .5 + bayer(floor(vUv*size))*.55)/steps;
           gl_FragColor = vec4(c,1.);

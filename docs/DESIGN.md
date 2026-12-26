@@ -66,3 +66,5 @@ A battle is kept automatically every minute, whenever it is paused, and when the
 ## Look
 
 Solid models with a fixed high camera, drawn at half size, cut to a limited palette with a dither, and scaled up with hard pixels. This is live 3D rather than stored sprites: it gives the look of the concept pictures, which are themselves small 3D renders, and any new model matches at once.
+
+The concept pictures are matched in these ways: ragged shores with a broad tan lip (grass still stops where building stops) and rock that hangs in broken steps; grey-lavender cloud combed into wisps over navy; olive grass and brown, not orange, planks; long hard shadows; flames in three layers of crisp cones; and smoke as lumpy columns, dark at the foot and pale at the top. Burning planks blacken, and explosions light what is around them. A roof is the team colour a little weathered, so that posts and guns, which matter more, stay brighter.
