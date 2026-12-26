@@ -30,11 +30,11 @@ The page says only that their kites drop small bombs behind the front line, that
 
 | Question | Decision | Why |
 |---|---|---|
-| How do kites work? | A Kite post (3 timber, takes a gun's place) is theirs alone. It flies one kite by itself, up to 10 tiles, over walls and guns. The kite drops 3 bombs, comes back to be loaded, and goes again. | Guns act on their own in this game, so kites do too. The player's part is where the post stands. |
+| How do kites work? | A Kite post (4 timber, takes a gun's place) is theirs alone. It flies one kite by itself, up to 9 tiles, over walls and guns. The kite drops 3 bombs, comes back to be loaded, and goes again. | Guns act on their own in this game, so kites do too. The player's part is where the post stands. |
 | What do they aim at? | Magazines, then pumps, trundlers, guns and the hall. Each Swivel that could reach the string puts them off. | Soft things behind the line. A defender who spreads Swivels out is rewarded. |
 | How is a string cut? | Swivels shoot at any string within 4 tiles, and the third hit cuts it. The post then needs 20 seconds to sew another kite. Losing the post loses the kite, and a half-sewn one is finished at the next post built. | One Swivel lets a bomb or so through; two let almost none. |
 | Can Swivels be kept busy? | Yes. A Swivel with a rival gun in reach fights the gun and leaves strings alone. | Kites and guns together beat either alone. |
-| What do bombs do? | 14 damage, no fire, and any trundler within a tile is lost, leaving its load. | Fire belongs to the Tallow Company. |
+| What do bombs do? | 12 damage and no fire. Any trundler within a tile is knocked down for 4 seconds and drops its load. | Fire belongs to the Tallow Company. When bombs killed trundlers, a kite in the first half minute starved the rival, and the Kitehands won 26 of 32 computer matches, many inside 5 minutes. |
 | Cut off | A post has 10 bombs left, like any gun's 10 shots. | One rule for everything. |
 | Light and quick | Their spans go down in three quarters of the time. | Something to feel from the first minute. |
 

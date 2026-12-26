@@ -55,10 +55,10 @@ export const BUILDS: Record<BuildType, BuildRule> = {
     blurb: 'Keeps guns within 4 tiles firing even when cut off.', beatenBy: 'one good hit; it blows up everything beside it',
   },
   kite: {
-    name: 'Kite post', cost: 3, hp: 30, time: 3, only: 'kitehands',
-    blurb: 'Flies a kite up to 10 tiles, over walls and guns, to drop small bombs behind the line.', beatenBy: 'Swivels under the string: a few hits cut it',
+    name: 'Kite post', cost: 4, hp: 30, time: 3, only: 'kitehands',
+    blurb: 'Flies a kite up to 9 tiles, over walls and guns, to drop small bombs behind the line.', beatenBy: 'Swivels under the string: a few hits cut it',
     // reload is the time between bombs over a target; see KITE for the rest of a flight.
-    gun: { min: 3, range: 10, damage: 14, reload: 1.6, hall: 0.3, flight: 0, kite: true },
+    gun: { min: 3, range: 9, damage: 12, reload: 1.6, hall: 0.3, flight: 0, kite: true },
   },
 };
 
@@ -110,8 +110,9 @@ export const KITE = {
   speed: 2.6,
   bombs: 3, // dropped in one flight
   fall: 0.6, // seconds for a bomb to reach the ground
-  splash: 1.1, // trundlers this close to a bomb are lost
-  rearm: 5, // seconds at the post between flights
+  splash: 1.1, // trundlers this close to a bomb are knocked down
+  stun: 4, // seconds before they get up
+  rearm: 6, // seconds at the post between flights
   string: 3, // Swivel hits that cut it
   sew: 20, // seconds to make a new kite after that
   look: 0.5, // it thinks again about its target this often

@@ -26,7 +26,7 @@ const LEVELS: Record<Level, Temper> = {
 const TASTE: Record<CompanyId, Partial<Record<BuildType, number>>> = {
   ironwrights: { longtom: 1.25, palisade: 1.4, pump: 1.2 },
   tallow: { firepot: 1.5, pump: 0.6, magazine: 1.3 },
-  kitehands: { swivel: 1.4, longtom: 0.8, kite: 1.3 },
+  kitehands: { swivel: 1.05, longtom: 0.9, kite: 1.3 },
 };
 
 const FAR = 1e6;

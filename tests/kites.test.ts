@@ -119,11 +119,13 @@ describe('kites', () => {
     put(w, 0, 'kite', at(w, 14, 14));
     expect(bombs(run(w, 120))).toBe(SUPPLY.reserve);
   });
-  it('catch trundlers on foot', () => {
+  it('knock trundlers down, and they drop their load', () => {
     const { w, target } = flight();
     w.state.trundlers.push({ id: 9999, owner: 1, cell: target, next: -1, step: 0, path: [], load: 2, timer: 1e6, lost: -1e6, job: null });
-    run(w, 6);
-    expect(w.state.trundlers.some(t => t.id === 9999)).toBe(false);
+    while (w.state.scrap[target] === 0 && w.state.tick < 10 * TICKS) w.step();
+    const t = w.state.trundlers.find(o => o.id === 9999)!;
+    expect(t.load).toBe(0);
+    expect(t.timer).toBeGreaterThan((KITE.stun - 1) * TICKS);
     expect(w.state.scrap[target]).toBe(2);
   });
 });

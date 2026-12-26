@@ -82,7 +82,7 @@ export function hitString(w: World, h: Shot) {
   k.x = w.x(k.cell); k.z = w.z(k.cell);
 }
 
-/** A bomb is small, but nothing on foot survives one close by. */
+/** A bomb is small. Trundlers close by are knocked down and drop their load, but get up again. */
 export function landBomb(w: World, h: Shot) {
   const s = w.state, b = s.builds[h.to], hall = w.hallAt(h.to), t = s.tiles[h.to];
   const caught = s.trundlers.filter(o => w.hostile(o.owner, h.owner) && w.dist(o.cell, h.to) <= KITE.splash);
@@ -93,9 +93,12 @@ export function landBomb(w: World, h: Shot) {
   w.events.push({ e: 'hit', cell: h.to, type: h.type, what });
   for (const o of caught) {
     s.scrap[o.cell] += o.load;
+    o.load = 0;
+    o.job = null;
+    o.path = [];
+    o.timer = secs(KITE.stun);
     w.events.push({ e: 'splat', cell: o.cell, owner: o.owner });
   }
-  if (caught.length) s.trundlers = s.trundlers.filter(o => !caught.includes(o));
   if (what === 'build' || what === 'wall') hurtBuild(w, b!, GUN.damage);
   else if (what === 'hall') w.hurtHall(hall, GUN.hall);
   else if (t && w.hostile(t.owner, h.owner)) hurtTile(w, h.to, GUN.damage * TILE.flat);
