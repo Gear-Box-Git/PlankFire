@@ -38,7 +38,7 @@ Every key but the arrows, `Space` and `Esc` can be changed under Settings.
 
 ## What is here so far
 
-This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign is still to come. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
+This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands and the campaign are still to come. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
 
 ## Playing with others
 
