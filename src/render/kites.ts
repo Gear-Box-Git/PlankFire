@@ -77,7 +77,7 @@ export class KiteView {
     const sway = Math.sin(this.clock * 1.3 + k.id) * 0.16, bob = Math.sin(this.clock * 2.1 + k.id * 2) * 0.1;
     const x = k.x + (1 - away) * 0.75 + sway, z = k.z - (1 - away) * 0.75 + sway;
     const resting = k.phase === 'home' && k.timer > 0 ? k.timer / TICKS / KITE.rearm : 0;
-    const y = MOORED + (HIGH - MOORED) * away + bob - Math.sin(resting * Math.PI) * 0.8; // hauled down to be loaded
+    const y = MOORED + (HIGH - MOORED) * away + bob - Math.sin(resting * Math.PI) * 0.5; // hauled down to be loaded
     let f = this.flown.get(k.id);
     if (f && f.dress !== dress) { this.drop(f); f = undefined; } // a partner has inherited it
     if (!f) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { Effects } from '../src/render/fx';
 import { islandModel } from '../src/render/islands';
-import { boatModel, buildModel, cottageModel, hallModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel } from '../src/render/models';
+import { boatModel, buildModel, cottageModel, hallModel, kiteModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel } from '../src/render/models';
 import { liveries } from '../src/game/livery';
 import { BUILDS, type BuildType } from '../src/sim/rules';
 import { World } from '../src/sim/world';
@@ -31,7 +31,7 @@ test('every model is whole, for every company', () => {
       expect(b.getObjectByName('turret'), type).toBeTruthy();
       sound(b);
     }
-    for (const m of [hallModel(c), hallModel(c, true), cottageModel(c), boatModel(c), personModel(c), trundlerModel(c)]) sound(m);
+    for (const m of [hallModel(c), hallModel(c, true), cottageModel(c), boatModel(c), personModel(c), trundlerModel(c), kiteModel(c)]) sound(m);
     for (const iron of [false, true]) for (const char of [0, 1, 2, 3])
       sound(tileModel({ company: c, iron, alongZ: true, open: 15, variant: 1, deck: false, lifts: false, char }));
   }

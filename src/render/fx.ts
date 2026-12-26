@@ -72,9 +72,9 @@ export class Effects {
 
   smoke(x: number, y: number, z: number, big = 1, dark = 0.5) {
     const g = rnd(0.75, 1) * (1 - dark * 0.8);
-    const base = new THREE.Color(g * 0.56, g * 0.54, g * 0.56).getHex();
+    const base = new THREE.Color(g * 0.17, g * 0.145, g * 0.14).getHex(); // sooty at the foot, pale by the top
     this.emit('puff', x + rnd(-0.1, 0.1), y, z + rnd(-0.1, 0.1), {
-      vx: rnd(0, 0.1), vz: rnd(-0.1, 0), vy: rnd(0.95, 1.25), size: 0.13 * big, grow: 0.12 * big, life: rnd(2, 2.9), color: base, fade: 0xb4b5ba,
+      vx: rnd(0, 0.1), vz: rnd(-0.1, 0), vy: rnd(0.95, 1.25), size: 0.13 * big, grow: 0.12 * big, life: rnd(2, 2.9), color: base, fade: 0xc4c4c8,
     });
   }
 
@@ -234,7 +234,7 @@ export class Effects {
       b.size = Math.max(0.005, b.size + b.grow * dt);
       const t = b.age / b.life;
       tint.copy(b.color);
-      if (b.fade) tint.lerp(b.fade, t);
+      if (b.fade) tint.lerp(b.fade, b.shape === 'puff' ? Math.min(1, t * t * 1.5) : t);
       const shrink = b.shape === 'puff' ? Math.min(1, (1 - t) * 3) : 1;
       this.put(b.shape, b.x, b.y, b.z, b.size * shrink, b.size * shrink * b.tall, b.size * shrink, b.turn + b.spin * b.age, b.spin * b.age, tint, b.aim);
     }

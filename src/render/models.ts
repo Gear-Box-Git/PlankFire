@@ -118,8 +118,11 @@ function walls(k: Kit, w: number, h: number, d: number, x: number, z: number) {
   }
 }
 
-/** Company paint after years of weather: a little lighter and greyer than new. */
-const roofPaint = (team: number) => new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.12).multiplyScalar(1.1).getHex();
+/** Company paint after years of weather: a little greyer than new. Dark colours are lifted to show their seams; light ones would glare. */
+const roofPaint = (team: number) => {
+  const c = new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.05);
+  return c.multiplyScalar(1.2 - 0.9 * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)).getHex();
+};
 
 /** The Great Hall fills 2 x 3 tiles, long side along z, with a cottage at each end of the yard. */
 export function hallModel(company: Livery, ruined = false): THREE.Group {
@@ -303,8 +306,9 @@ export function personModel(company: Livery): THREE.Group {
       k.ball(0.115, 0, 0.49, 0, shade(team, 0.95), 0.8, false, 7);
       k.ball(0.035, 0, 0.6, 0, 0x8a4a2a, 1, false, 5);
     } else {
-      k.tube(0.16, 0.17, 0.03, 0, 0.49, 0, 0xe9dfc6, [0, 0, 0], 11);
-      k.tube(0.09, 0.08, 0.24, 0, 0.62, 0, team, [0, 0, 0], 9);
+      k.tube(0.19, 0.2, 0.035, 0, 0.49, 0, 0xe9dfc6, [0, 0, 0], 12);
+      k.tube(0.085, 0.1, 0.3, 0, 0.65, 0, team, [0, 0, 0], 9);
+      k.ball(0.085, 0, 0.8, 0, team, 0.7, false, 7);
     }
     return k.build();
   });
@@ -401,7 +405,7 @@ export function buildModel(type: BuildType, company: Livery): THREE.Group {
   return out;
 }
 
-const CREAM = 0xe9dfc6;
+const CREAM = 0xe9dfc6, CLOTH = 0xcfc8b4;
 
 /** A diamond of four cloth panels on crossed sticks, nose toward +x, with a tail of bows. */
 export function kiteModel(company: Livery): THREE.Group {
@@ -413,7 +417,7 @@ export function kiteModel(company: Livery): THREE.Group {
       g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...keel, ...b, ...a, ...keel], 3)); // both faces
       k.add(g, at(0, 0, 0), color);
     };
-    panel(nose, right, team); panel(right, tail, CREAM); panel(tail, left, team); panel(left, nose, CREAM);
+    panel(nose, right, team); panel(right, tail, CLOTH); panel(tail, left, shade(team, 0.86)); panel(left, nose, CLOTH);
     k.box(1.4, 0.03, 0.035, -0.08, 0.0, 0, BEAM);
     for (const s of [-1, 1]) k.box(0.035, 0.03, 0.64, 0.1, 0.03, s * 0.31, BEAM, [-s * 0.17, 0, 0]);
     for (let i = 0; i < 4; i++) {
@@ -421,7 +425,9 @@ export function kiteModel(company: Livery): THREE.Group {
       k.box(0.17, 0.02, 0.02, x + 0.05, y + 0.01, z, CREAM);
       k.ball(0.055, x, y, z, i % 2 ? CREAM : team, 1, false, 6);
     }
-    return k.build();
+    const kite = k.build();
+    for (const m of kite.children) (m as THREE.Mesh).geometry.scale(1.25, 1.25, 1.25);
+    return kite;
   });
 }
 
