@@ -23,6 +23,8 @@ export interface Seat {
   level?: Level;
   /** What to call them on screen. */
   name?: string;
+  /** A coat of their own, in place of the company's colour. */
+  color?: number;
   /** Timber and hall strength at the start, where they are not the usual. */
   timber?: number;
   hall?: number;
@@ -312,11 +314,10 @@ export class Battle {
     this.choose(null);
     if (!this.plan.watch) this.sound.end(won);
     const w = this.world;
-    if (fell !== null) {
-      const hall = w.state.map.halls[fell].cells[2];
-      this.view.look.set(w.x(hall), w.z(hall));
-    }
-    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, fell === null ? 2500 : 5000);
+    const { map } = w.state, sails = won && map.ship; // she flies away, which is worth watching
+    const at = sails ? sails.cell : fell === null ? -1 : map.halls[fell].cells[2];
+    if (at >= 0) this.view.look.set(w.x(at), w.z(at));
+    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, sails ? 8000 : fell === null ? 2500 : 5000);
   }
 
   private advance(dt: number) {
@@ -359,7 +360,15 @@ export class Battle {
       }
       this.coach?.step(w, this.me, events);
       this.story?.step(events);
+      if (this.story) this.regard();
     }
+  }
+
+  /** Somebody may change sides in a mission. The coats stay as they are; what we call them does not. */
+  private regard() {
+    const w = this.world;
+    if (this.sides.every((s, i) => i === this.me || (s.side === 'foe') === w.hostile(i, this.me))) return;
+    sides(w, this.me, this.plan.seats.map(s => s.name)).forEach((s, i) => Object.assign(this.sides[i], { ...s, livery: this.sides[i].livery }));
   }
 
   frame(dt: number) {

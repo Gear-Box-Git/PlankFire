@@ -37,8 +37,8 @@ export interface Beat {
 export interface Mission {
   id: string;
   name: string;
-  /** Whose pay Pim is in. */
-  hirer: CompanyId;
+  /** Whose pay Pim is in, or nobody's. */
+  hirer: CompanyId | null;
   /** What is unusual here, in one line, for the list and the briefing. */
   twist: string;
   brief: Line[];

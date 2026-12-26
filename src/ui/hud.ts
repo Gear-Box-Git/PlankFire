@@ -148,7 +148,7 @@ export class Hud {
       this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${(q.hall / q.full) * 100}%"></i></div>`);
       this.halls[q.id].classList.toggle('gone', !q.alive);
       const give = this.gives.get(q.id);
-      if (give) { give.hidden = !q.alive || !p.alive; give.classList.toggle('poor', p.timber < GIFT); }
+      if (give) { give.hidden = !q.alive || !p.alive || w.hostile(q.id, p.id); give.classList.toggle('poor', p.timber < GIFT); }
     }
     this.pieces.forEach((b, i) => {
       const piece = p.hand[i].piece;
