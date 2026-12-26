@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { liveries, type Livery } from '../game/livery';
-import { BUILDS, ECONOMY, FIRE, MAPS, secs, TICKS, WIND } from '../sim/rules';
+import { BUILDS, ECONOMY, FIRE, MAPS, secs, TICKS } from '../sim/rules';
 import type { Build, Dir, SimEvent, Shot } from '../sim/state';
 import type { World } from '../sim/world';
 import { Effects } from './fx';
@@ -284,7 +284,7 @@ export class BattleView {
     cam.lookAt(tx, 0, tz);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    const dry = this.w.dry ? Math.min(1, (s.tick - secs(WIND.dryAt)) / secs(8)) : 0;
+    const dry = this.w.dry ? Math.min(1, (s.tick - this.w.dryAt) / secs(8)) : 0;
     this.sun.color.set(0xffe4bd).lerp(new THREE.Color(0xffa35c), dry * 0.7);
     this.screen.draw(this.scene, cam, this.clock * (1 + dry), new THREE.Vector2(right, -down), dry);
   }
@@ -455,7 +455,7 @@ export class BattleView {
       } else if (s.scrap[c] <= 0 && has) { this.scene.remove(has); this.scrap.delete(c); }
     }
     this.halls.forEach((h, p) => {
-      const { hall, alive } = s.players[p];
+      const { alive } = s.players[p], hall = (s.players[p].hall / s.players[p].full) * 100;
       const burn = (o: THREE.Object3D, y: number, strength: number, seed: number) => {
         this.fx.flames(o.position.x, y, o.position.z, seed, strength);
         if (Math.random() < 0.09) this.fx.smoke(o.position.x, y + 1, o.position.z, 1.7, 0.6);

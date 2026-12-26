@@ -48,3 +48,5 @@ const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /** The same, as HTML. */
 export const kbd = (a: Action) => `<kbd>${safe(label(a))}</kbd>`;
 export const keyText = (a: Action) => safe(label(a));
+/** Text in which `{axe}` stands for the key for that action. */
+export const keyed = (text: string) => text.replace(/\{(\w+)\}/g, (all, a) => (a in ACTIONS ? kbd(a as Action) : all));
