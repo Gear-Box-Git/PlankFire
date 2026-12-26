@@ -1,6 +1,6 @@
 import type { Level } from '../ai/captain';
 import { next } from '../sim/rng';
-import { clock, HOME, PINCH, RIVAL } from './common';
+import { BRISK, clock, HOME, PINCH, RIVAL } from './common';
 import { isles } from './isles';
 import type { Mission } from './mission';
 import type { Stage } from './stage';
@@ -59,6 +59,7 @@ export const ACT4: Mission[] = [
       { company: 'ironwrights', team: 0, level: level === 'fierce' ? 'fierce' : 'steady', name: 'Ottoline' },
       { company: 'kitehands', team: 1, level, name: 'Hob', wake: 25, limits: { trickle: PINCH[level] } },
     ],
+    rules: BRISK,
     goals: [
       {
         id: 'tallow', text: 'Burn the Tallow hall', count: s => hall(s, RIVAL), done: s => !s.player(RIVAL).alive,

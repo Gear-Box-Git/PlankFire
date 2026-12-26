@@ -1,5 +1,6 @@
 import type { Level } from '../ai/captain';
-import { clock, HOME, NEVER, PINCH, RIVAL } from './common';
+import { BUILDS } from '../sim/rules';
+import { BRISK, clock, HOME, NEVER, PINCH, RIVAL } from './common';
 import { isles } from './isles';
 import type { Mission } from './mission';
 import type { Stage } from './stage';
@@ -10,6 +11,10 @@ const CHASE: Record<Level, number> = { gentle: 65, steady: 45, fierce: 32 };
 const FLIGHT = [0, 2, 3, 4, 5, 6];
 
 const chase = (s: Stage) => (s.memory.n.limit ?? CHASE.steady) - s.since('arrive') * (s.memory.n.on ? 1 : 0);
+
+/** Guns she must lose before Ottoline gives up "Poor Man's War". */
+const PRIZE = 25;
+const lostGuns = (s: Stage) => s.happened('destroyed').filter(e => e.owner === RIVAL && BUILDS[e.type].gun).length;
 
 /** Missions 7 to 11: the Ironwrights are winning now, so Pim works for the Tallow Company. */
 export const ACT2: Mission[] = [
@@ -25,12 +30,13 @@ export const ACT2: Mission[] = [
     lost: [{ who: 'carrow', text: 'Burnt by my own pitch. My mother always said so.' }],
     map: () => isles('Pitch and Tallow', 35, [
       { x: 5, z: 29, r: 3.9, home: HOME }, { x: 29, z: 5, r: 3.9, home: RIVAL }, { x: 13, z: 21, r: 2.4, timber: 60 }, { x: 21, z: 13, r: 2.4, timber: 60 },
-      { x: 17, z: 30, r: 2.2, timber: 44 }, { x: 17, z: 4, r: 2.2, timber: 44 }, { x: 27, z: 20, r: 1.8 }, { x: 7, z: 14, r: 1.8 },
+      { x: 17, z: 30, r: 2.2, timber: 44 }, { x: 17, z: 4, r: 2.2, timber: 24 }, { x: 27, z: 20, r: 1.8 }, { x: 7, z: 14, r: 1.8 },
     ], 21),
     seats: level => [
       { company: 'tallow', timber: 18, limits: { builds: ['firepot', 'palisade', 'pump'] } },
-      { company: 'ironwrights', level, limits: { builds: ['swivel', 'longtom', 'palisade', 'pump'], trickle: PINCH[level] } },
+      { company: 'ironwrights', level, hall: 45, limits: { builds: ['swivel', 'longtom', 'palisade', 'pump'], trickle: PINCH[level] } },
     ],
+    rules: BRISK,
     goals: [
       {
         id: 'burn', text: 'Burn the rival hall', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
@@ -104,16 +110,17 @@ export const ACT2: Mission[] = [
     ], 14),
     seats: level => [
       { company: 'tallow', timber: { gentle: 36, steady: 30, fierce: 26 }[level], limits: { trickle: 5 } },
-      { company: 'ironwrights', level, wake: 20, timber: 10, limits: { trickle: PINCH[level] } },
+      { company: 'ironwrights', level, wake: 20, timber: 10, hall: 60, limits: { trickle: PINCH[level] } },
     ],
-    rules: { scrap: 1 },
+    rules: { ...BRISK, scrap: 1 },
     goals: [
       {
-        id: 'burn', text: 'Burn the rival hall', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
-        lesson: 'A broken gun leaves its whole price on the plank it stood on, for whoever gets a trundler there first. If the plank falls, the timber falls with it, so shoot guns and spare bridges. Let them come to you.',
+        id: 'guns', text: 'Break her guns, or burn her hall', count: s => `${Math.min(PRIZE, s.memory.n.broken ?? 0)} of ${PRIZE}`, done: s => (s.memory.n.broken ?? 0) >= PRIZE || !s.player(RIVAL).alive,
+        lesson: 'A broken gun leaves its whole price on the plank it stood on, for whoever gets a trundler there first. Trundlers will not set out under a rival Swivel, so break those first. If the plank falls, the timber falls with it, so shoot guns and spare bridges.',
       },
     ],
     beats: [
+      { id: 'count', every: 0.05, when: s => lostGuns(s) > 0, run(s) { s.memory.n.broken = (s.memory.n.broken ?? 0) + lostGuns(s); } },
       { id: 'broke', when: s => s.happened('destroyed').some(e => e.owner === RIVAL && s.w.state.scrap[e.cell] > 0) },
       { id: 'fetch', when: s => s.since('broke') > 2 && s.happened('deliver').some(e => e.owner === s.me), say: [{ who: 'carrow', text: 'Is that one of hers? It is one of hers! Bring it in, bring it in!' }] },
     ],
@@ -168,7 +175,7 @@ export const ACT2: Mission[] = [
       { x: 5, z: 29, r: 3.9, home: HOME }, { x: 29, z: 5, r: 3.9, home: RIVAL }, { x: 17, z: 17, r: 2.4, timber: 60 }, { x: 14, z: 26, r: 2.2, timber: 40 }, { x: 20, z: 8, r: 2.2, timber: 40 },
       { x: 6, z: 17, r: 2.2, timber: 44 }, { x: 28, z: 17, r: 2.2, timber: 44 }, { x: 25, z: 27, r: 2 }, { x: 9, z: 7, r: 2 },
     ], 30),
-    seats: level => [{ company: 'tallow', timber: 14 }, { company: 'ironwrights', level, wake: 10, limits: { trickle: PINCH[level] } }],
+    seats: level => [{ company: 'tallow', timber: level === 'gentle' ? 24 : 14, hall: level === 'gentle' ? 180 : 100 }, { company: 'ironwrights', level, wake: level === 'gentle' ? 60 : 10, limits: { trickle: PINCH[level] } }],
     rules: { dryAt: 0 },
     goals: [{ id: 'burn', text: 'Burn the rival hall', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive }],
   },

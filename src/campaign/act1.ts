@@ -1,4 +1,4 @@
-import { clock, HOME, NEVER, PINCH, RIVAL, shore } from './common';
+import { BRISK, clock, HOME, NEVER, PINCH, RIVAL, shore } from './common';
 import { isles } from './isles';
 import type { Mission } from './mission';
 
@@ -49,7 +49,7 @@ export const ACT1: Mission[] = [
       },
       {
         id: 'guard', text: 'Break the guard gun', done: s => s.builds(RIVAL, 'gun').length === 0,
-        lesson: 'Creep closer: another span, another Swivel. Two guns on one is a fair fight, as we see it. If you lose a gun, half its timber lies there for your trundlers to fetch.',
+        lesson: 'Creep closer: another span, another Swivel. Two guns on one is a fair fight, as we see it. If you lose a gun, half its timber lies there for your trundlers to fetch, once no rival Swivel can reach the spot.',
         point: () => ({ cell: 10 * 27 + 20 }),
       },
       {
@@ -230,12 +230,13 @@ export const ACT1: Mission[] = [
     lost: [{ who: 'grist', text: 'I now owe that man a boat.' }],
     map: () => isles('One Long Bridge', 35, [
       { x: 5, z: 29, r: 3.9, home: HOME }, { x: 29, z: 5, r: 3.9, home: RIVAL }, { x: 14, z: 25, r: 2.2, timber: 60 },
-      { x: 20, z: 17, r: 2.3, timber: 60 }, { x: 31, z: 15, r: 2.1, timber: 44 }, { x: 18, z: 5, r: 2.1, timber: 30 },
+      { x: 20, z: 17, r: 2.3, timber: 60 }, { x: 31, z: 15, r: 2.1, timber: 24 }, { x: 18, z: 5, r: 2.1, timber: 20 },
     ], 8),
     seats: level => [
       { company: 'ironwrights', timber: 16, limits: { chain: true, pieces: { fork: 0, deck: 0, iron: 2 } } },
-      { company: 'tallow', level, wake: 30, timber: 8, limits: { trickle: PINCH[level] } },
+      { company: 'tallow', level, wake: 30, timber: 8, hall: 60, limits: { trickle: PINCH[level] } },
     ],
+    rules: BRISK,
     goals: [
       {
         id: 'burn', text: 'Burn the rival hall with one bridge', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,

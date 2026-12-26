@@ -65,6 +65,8 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 | Storm | Lightning lights one plank every eight seconds, on each side in turn. | The weather has no favourites. |
 | The finale | All three companies at once. It is won by hauling 150 timber home to mend the flagship, or by burning all three halls. | One against three is lost by waiting, so the goal rewards building outward under fire. |
 | Pim's colours | Green in the last act, whoever's kit is in use. | Nobody's coat fits any more. |
+| Length | Where a hall must burn, roofs dry after 2.5 minutes, the dry wind comes at 7 and embers at 12, and rivals have halls of 45 to 60. The rest keep the usual clock. | A mission should take five to twelve minutes; two careful sides otherwise stand off until the embers. |
+| Poor Man's War | Won by breaking 25 of her guns, or by burning her hall. | Living off broken guns is the idea, so it is also the goal. |
 | Hand-made maps | Missions always have the same map and first pieces. | A puzzle must be the same puzzle when tried again. |
 
 ## Numbers that moved
