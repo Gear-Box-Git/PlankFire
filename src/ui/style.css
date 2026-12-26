@@ -68,5 +68,6 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 
 .steady .hall.hit { animation: none; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-items: start; } .columns > h2, .columns > .row:last-child { grid-column: 1 / -1; } .columns > .row:last-child { margin-bottom: 0; }
+.sheet.columns label { grid-template-columns: 110px 1fr; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 26px; margin-bottom: 14px; }
 .sheet .keys label { grid-template-columns: 1fr 112px; margin: 0; } .keys button { padding: 3px 6px; }

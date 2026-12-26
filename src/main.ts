@@ -43,7 +43,6 @@ function start(plan: BattlePlan, saved?: SavedBattle) {
   battle.covered = () => menus?.isOpen ?? false;
   battle.onOver = won => { dropAuto(battle.id); if (!battle.plan.watch) modeOf(battle).finished?.(battle, won); };
   savedAt = battle.world.state.tick;
-  sound.playing = true;
   if (!plan.watch) ui.prepend(battle.hud.root);
 }
 
@@ -69,13 +68,12 @@ menus.open(title);
 
 function fit() { view.resize(window.innerWidth, window.innerHeight); }
 addEventListener('resize', fit);
-addEventListener('pointerdown', () => sound.wake());
 document.addEventListener('visibilitychange', () => { if (document.hidden && !modeOf(battle).live) pause(); });
 addEventListener('pagehide', () => autosave(menus));
 
 whenSettingsChange(() => {
-  sound.volume = settings.volume;
-  sound.music = settings.music;
+  for (const k of ['volume', 'music', 'effects', 'ambience'] as const) sound[k] = settings[k];
+  sound.mute = settings.mute;
   sound.levels();
   view.steady = !settings.shake;
   ui.classList.toggle('steady', !settings.shake);
