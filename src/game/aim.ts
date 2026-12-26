@@ -63,7 +63,7 @@ export function reach(w: World, type: BuildType, cell: number, dir: Dir): number
     return out;
   }
   const far = gun ? gun.range + 0.5 : type === 'pump' ? 3 : type === 'magazine' ? 4 : 0;
-  const near = gun?.lob ? gun.min : 0;
+  const near = gun?.min ?? 0;
   for (let c = 0; c < w.size * w.size; c++) {
     const d = w.dist(c, cell);
     if (d <= far && d > near) out.push(c);

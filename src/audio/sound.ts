@@ -282,10 +282,12 @@ export class Sound {
           this.hit('firepot', spot, { gap: 0.07 });
           const to = e.shot.to, flight = (e.shot.lands - e.shot.born) / TICKS;
           this.wait(Math.max(0, flight - this.pace), () => this.hit('whistle', this.spotOf?.(to) ?? spot, { gap: 0.3 }));
-        } else this.hit('swivel', spot, { gap: 0.045 });
+        } else if (kind === 'kite') this.hit('whistle', spot, { gain: 0.6, rate: 1.5, gap: 0.2 });
+        else this.hit('swivel', spot, { gap: 0.045 });
         break;
       }
       case 'hit': {
+        if (e.type === 'kite') { this.hit('kite_bomb', spot); break; }
         const metal = e.what === 'tile' && this.world?.state.tiles[e.cell]?.iron;
         const name: Effect = e.what === 'hall' ? 'hit_hall' : e.what === 'wall' ? 'hit_wall' : e.what === 'build' || metal ? 'hit_gun' : e.what === 'miss' ? 'miss' : 'hit_wood';
         this.hit(name, spot, { gain: e.type === 'longtom' ? 1.3 : 0.8, rate: e.type === 'longtom' ? 0.85 : 1.05 });
@@ -302,6 +304,9 @@ export class Sound {
       case 'lift': this.hit('winch', spot, { rate: e.raised ? 1 : 1.12 }); break;
       case 'splat': this.hit('squeak', spot, { gap: 0.1 }); break;
       case 'cutoff': this.hit('snap', spot, { gap: 0.3 }); break;
+      case 'launch': this.hit('kite_up', spot); break;
+      case 'snag': this.hit('creak', spot, { gain: 2, gap: 0.2 }); break;
+      case 'cut': this.hit('snap', spot); break;
       case 'hallfell': {
         const at = this.world ? this.spotOf?.(this.world.state.map.halls[e.player].cells[0]) ?? null : null;
         this.hit('blast', at, { rate: 0.8 }); this.hit('smash', at, { rate: 0.6, gain: 1.3 }); this.hush(0.3, 1.2);

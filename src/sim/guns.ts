@@ -1,4 +1,5 @@
 import { ignite } from './fire';
+import { aimString, hitString, landBomb } from './kites';
 import { BLAST, BUILDS, ECONOMY, SUPPLY, TILE, secs } from './rules';
 import type { Build, Shot } from './state';
 import { DX, DZ } from './state';
@@ -36,12 +37,12 @@ function explode(w: World, cell: number, owner: number) {
   s.trundlers = s.trundlers.filter(t => w.dist(t.cell, cell) > BLAST.radius);
 }
 
-function hurtBuild(w: World, b: Build, damage: number) {
+export function hurtBuild(w: World, b: Build, damage: number) {
   b.hp -= damage;
   if (b.hp <= 0) destroyBuild(w, b, true);
 }
 
-function hurtTile(w: World, cell: number, damage: number) {
+export function hurtTile(w: World, cell: number, damage: number) {
   const t = w.state.tiles[cell];
   if (!t) return;
   t.hp -= damage;
@@ -55,17 +56,20 @@ export function stepGuns(w: World) {
     const gun = BUILDS[b.type].gun;
     if (!gun || b.readyAt > s.tick || !s.players[b.owner].alive) continue;
     if (b.supplied) b.ammo = SUPPLY.reserve;
+    if (gun.kite) continue; // flown by stepKites
     if (b.reload > 0) { b.reload--; continue; }
     if (b.ammo <= 0) continue;
     // An idle gun looks around five times a second, not every tick.
     if ((s.tick + b.id) % 4 !== 0) continue;
-    const to = gun.line ? aimLine(w, b, gun.range) : gun.lob ? aimLob(w, b, gun.min, gun.range) : aimSwivel(w, b, gun.range);
+    const string = b.type === 'swivel' ? stringFirst(w, b, gun.range) : null;
+    const to = string ? string.to : gun.line ? aimLine(w, b, gun.range) : gun.lob ? aimLob(w, b, gun.min, gun.range) : aimSwivel(w, b, gun.range);
     if (to < 0) continue;
     if (!b.supplied) b.ammo--;
     b.aim = to;
     b.reload = secs(gun.reload);
     const flight = Math.max(2, secs(w.dist(b.cell, to) / gun.flight));
     const shot: Shot = { id: s.nextId++, type: b.type, owner: b.owner, from: b.cell, to, born: s.tick, lands: s.tick + flight };
+    if (string) shot.string = string.string;
     s.shots.push(shot);
     w.events.push({ e: 'fire', shot });
   }
@@ -90,6 +94,13 @@ function wallBetween(w: World, from: number, to: number, owner: number): number 
     if (-(DX[b.dir] * dx + DZ[b.dir] * dz) / len > 0.45) return c;
   }
   return -1;
+}
+
+/** A Swivel shoots at kite strings, unless a rival gun is near enough to matter more. */
+function stringFirst(w: World, b: Build, range: number) {
+  const string = w.state.kites.length ? aimString(w, b, range) : null;
+  const busy = string && w.state.builds.some(o => o && BUILDS[o.type].gun && w.hostile(o.owner, b.owner) && w.dist(o.cell, b.cell) <= range + 0.5);
+  return busy ? null : string;
 }
 
 function aimSwivel(w: World, b: Build, range: number): number {
@@ -155,6 +166,8 @@ function aimLob(w: World, b: Build, min: number, range: number): number {
 }
 
 function land(w: World, h: Shot) {
+  if (h.string !== undefined) { hitString(w, h); return; }
+  if (h.type === 'kite') { landBomb(w, h); return; }
   const s = w.state, gun = BUILDS[h.type].gun!;
   const hit = (what: 'build' | 'tile' | 'hall' | 'wall' | 'trundler' | 'miss') =>
     w.events.push({ e: 'hit', cell: h.to, type: h.type, what });

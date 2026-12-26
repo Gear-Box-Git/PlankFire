@@ -9,6 +9,7 @@ import { Battle, type BattlePlan } from './game/battle';
 import { dropAuto, type SavedBattle } from './game/saves';
 import { desktop } from './game/screen';
 import { settings, whenSettingsChange } from './game/settings';
+import { anyCompany } from './menus/companies';
 import { ended } from './menus/ended';
 import { Menus } from './menus/menus';
 import { MODES } from './menus/modes';
@@ -48,7 +49,10 @@ function start(plan: BattlePlan, saved?: SavedBattle) {
 }
 
 /** Two computers fight behind the main menu. */
-const demo = () => start({ seed: newSeed(), watch: true, seats: [{ company: 'ironwrights', level: 'fierce' }, { company: 'tallow', level: 'fierce' }] });
+const demo = () => {
+  const company = anyCompany();
+  start({ seed: newSeed(), watch: true, seats: [{ company, level: 'fierce' }, { company: anyCompany(company), level: 'fierce' }] });
+};
 
 function over(won: boolean) {
   if (battle.plan.watch) { demo(); return; }
