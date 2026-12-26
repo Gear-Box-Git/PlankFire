@@ -9,12 +9,12 @@ src/sim/      the match itself. No drawing, no page, no clock, no Math.random.
   map.ts        plans -> maps, and the scattered map
 src/ai/       computer players: read the World, return commands
 src/render/   draws a World; never changes it
-src/audio/    sound and music, made from oscillators
+src/audio/    sound and music, made from arithmetic: see SOUND.md
 src/ui/       page overlay: tray, clock, icons, styles
 src/game/     one battle on screen: input, aiming help, tips, settings
 src/main.ts   menus and the frame loop
 electron/     the desktop window
-tools/        arena (computers fight), playtest and handplay (real browser)
+tools/        arena (computers fight), playtest and handplay (real browser), listen and hear (sound)
 ```
 
 ## Rules that keep areas apart

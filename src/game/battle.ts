@@ -40,7 +40,7 @@ export class Battle {
     this.captains = [new Captain(1, plan.level, plan.seed)];
     if (plan.watch) this.captains.push(new Captain(0, plan.level, plan.seed));
     this.hud = new Hud({
-      pick: t => { this.choose(t); sound.click(); },
+      pick: t => { this.choose(t); sound.pick(); },
       discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
@@ -52,6 +52,7 @@ export class Battle {
       view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1);
       view.zoom = 1;
     }
+    sound.open(this.world, cell => view.project(cell), this.me, { behind: plan.watch });
     this.listen(onPause);
   }
 
@@ -124,7 +125,7 @@ export class Battle {
       const ways = [...new Set(this.choices.map(f => f.variant))];
       this.ways.set(piece, ways[(ways.indexOf(this.fit.variant) + by + ways.length) % ways.length]);
     }
-    this.sound.click();
+    this.sound.turn();
   }
 
   private click() {
@@ -147,7 +148,7 @@ export class Battle {
       const why = w.whyNotBuild(this.me, t.type, cell);
       if (why) { this.sound.refuse(); this.hud.say(why); return; }
       this.order({ do: 'build', type: t.type, cell, dir: this.facing(t.type, cell) });
-    } else this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch');
+    } else if (this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch') && t.kind === 'axe') this.sound.chop(this.view.project(cell));
   }
 
   private facing = (type: BuildType, cell: number): Dir => this.dir ?? guessDir(this.world, this.me, type, cell);
@@ -228,21 +229,21 @@ export class Battle {
       this.view.handle(events);
       for (const e of events) {
         const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
-        const at = cell >= 0 ? this.view.project(cell) : { u: 0.5, v: 0.5 };
-        this.sound.play(e, Math.max(0, 1 - Math.hypot(at.u - 0.5, at.v - 0.5) * 1.1));
+        this.sound.play(e, cell >= 0 ? this.view.project(cell) : null);
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
-        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm(); });
+        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
         if (e.e === 'cutoff' && e.owner !== this.me) this.once('cut2', 12, () => this.hud.say('You cut off rival guns', true));
         if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
           this.hud.hit(e.player === this.me);
-          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm(); });
+          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm('hall'); });
         }
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {
           this.over = true;
           this.choose(null);
           const won = e.winner === w.team(this.me);
+          if (!this.plan.watch) this.sound.end(won);
           const loser = w.state.players.find(p => !p.alive)!;
           const hall = w.state.map.halls[loser.id].cells[2];
           this.view.look.set(w.x(hall), w.z(hall));
@@ -254,6 +255,7 @@ export class Battle {
   }
 
   frame(dt: number) {
+    this.sound.follow(this.paused, this.speed);
     if (!this.paused) this.advance(dt);
     const k = dt * 16 / this.view.zoom, has = (...n: string[]) => n.some(q => this.keys.has(q));
     const right = (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0), down = (has('s', 'arrowdown') ? 1 : 0) - (has('w', 'arrowup') ? 1 : 0);
