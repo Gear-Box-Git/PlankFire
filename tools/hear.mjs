@@ -63,7 +63,7 @@ await page.evaluate(() => plankfire.battle.sound.alarm('cut'));
 await page.keyboard.press('Space');
 await page.waitForTimeout(2500);
 check('the music stays down while paused, even after an alarm', Math.abs(await duck() - 0.45) < 0.05);
-await page.getByRole('button', { name: 'Give up this battle' }).click();
+await page.getByRole('button', { name: 'Leave for the main menu' }).click();
 await page.waitForTimeout(1500);
 check('and comes back on leaving', await duck() > 0.95);
 }
