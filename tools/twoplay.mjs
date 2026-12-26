@@ -55,14 +55,14 @@ try {
   const laid = await Promise.all([a, b].map(p => p.evaluate(() => plankfire.battle.world.state.players.map(q => q.stats.laid))));
   console.log('spans laid, as each sees it', laid, 'ticks', await tick(a), await tick(b));
   if (!laid[0].every(n => n >= 3) || String(laid[0]) !== String(laid[1])) fail('the two windows do not show the same battle');
-  // The same tick must look the same to both.
+  // The same tick must look the same to both. A build machine draws slowly, so wait for ticks and not for seconds.
   const prints = await Promise.all([a, b].map(p => p.evaluate(() => new Promise(done => {
-    const w = plankfire.battle.world, step = w.step.bind(w), out = {};
-    w.step = () => { step(); if (w.state.tick % 20 === 0) out[w.state.tick] = JSON.stringify(w.state); };
-    setTimeout(() => done(out), 5000);
+    const w = plankfire.battle.world, step = w.step.bind(w), out = {}, until = w.state.tick + 120;
+    w.step = () => { step(); if (w.state.tick % 20 === 0) out[w.state.tick] = JSON.stringify(w.state); if (w.state.tick >= until) done(out); };
+    setTimeout(() => done(out), 60000);
   }))));
   const both = Object.keys(prints[0]).filter(t => t in prints[1]);
-  if (both.length < 2) fail('the windows are not running together');
+  if (both.length < 4) fail(`the windows are not running together: ${prints.map(p => Object.keys(p))}`);
   for (const t of both) if (prints[0][t] !== prints[1][t]) fail(`they differ at tick ${t}`);
   console.log(`${both.length} moments compared, all the same`);
   // Wren closes the window; Moss is told, waits, and then has won.
