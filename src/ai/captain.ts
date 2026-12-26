@@ -16,8 +16,8 @@ interface Temper {
 }
 
 const LEVELS: Record<Level, Temper> = {
-  gentle: { think: 4.5, noise: 2.2, fireDrill: false, reserve: 4, patience: 150 },
-  steady: { think: 2, noise: 0.8, fireDrill: true, reserve: 1, patience: 45 },
+  gentle: { think: 4.5, noise: 2.2, fireDrill: false, reserve: 4, patience: 240 },
+  steady: { think: 2, noise: 0.8, fireDrill: true, reserve: 1, patience: 60 },
   fierce: { think: 0.9, noise: 0.25, fireDrill: true, reserve: 0, patience: 0 },
 };
 
@@ -30,26 +30,27 @@ const TASTE: Record<CompanyId, Partial<Record<BuildType, number>>> = {
 
 const FAR = 1e6;
 
+export interface Memory { wake: number; rng: { s: number } }
+
 /**
  * A computer opponent. It sees the same state a person does and may only issue the same commands,
  * so it plays by the rules at every level: harder captains think faster and more clearly, never richer.
  */
 export class Captain {
-  private wake: number;
-  private rng: { s: number };
   private temper: Temper;
+  /** All a captain remembers, as plain data. Save it beside the World's state and pass it back in. */
+  readonly memory: Memory;
 
-  constructor(readonly player: number, level: Level, seed: number) {
+  constructor(readonly player: number, level: Level, seed: number, memory?: Memory) {
     this.temper = LEVELS[level];
-    this.rng = { s: (seed ^ (player * 7919 + 13)) | 0 };
-    this.wake = secs(1) + player * 3;
+    this.memory = memory ?? { wake: secs(1) + player * 3, rng: { s: (seed ^ (player * 7919 + 13)) | 0 } };
   }
 
   /** Orders for this tick; usually none. */
   think(w: World): Command[] {
     const s = w.state, me = s.players[this.player];
-    if (s.tick < this.wake || !me.alive || s.winner >= 0) return [];
-    this.wake = s.tick + secs(this.temper.think * (0.8 + 0.4 * next(this.rng)));
+    if (s.tick < this.memory.wake || !me.alive || s.winner >= 0) return [];
+    this.memory.wake = s.tick + secs(this.temper.think * (0.8 + 0.4 * next(this.memory.rng)));
     const drill = this.temper.fireDrill ? this.fireDrill(w) : null;
     if (drill) return [drill];
     const spite = this.spite(w);
@@ -65,12 +66,19 @@ export class Captain {
     if (lay && purse >= LAY.cost) return [lay.cmd];
     if (!lay && purse > LAY.discardCost + 4) {
       const slots = me.hand.map((h, i) => (h.piece ? i : -1)).filter(i => i >= 0);
-      if (slots.length) return [{ do: 'discard', slot: slots[Math.floor(next(this.rng) * slots.length)] }];
+      if (slots.length) return [{ do: 'discard', slot: slots[Math.floor(next(this.memory.rng) * slots.length)] }];
     }
     return [];
   }
 
-  private jitter = () => (next(this.rng) - 0.5) * 2 * this.temper.noise;
+  /** Easier captains leave you in peace at first, unless you bring the war to them. */
+  private calm(w: World): boolean {
+    const s = w.state, door = s.map.halls[this.player].door;
+    return s.tick < secs(this.temper.patience) && s.players[this.player].hall >= 100 &&
+      !this.foes(w).some(f => BUILDS[f.type].gun && w.dist(f.cell, door) < 15);
+  }
+
+  private jitter = () => (next(this.memory.rng) - 0.5) * 2 * this.temper.noise;
 
   // ---- fire ----
 
@@ -158,7 +166,7 @@ export class Captain {
     const mine = s.builds.filter((b): b is Build => !!b && w.team(b.owner) === team);
     const guns = mine.filter(b => BUILDS[b.type].gun);
     const foeGuns = foes.filter(b => BUILDS[b.type].gun);
-    const calm = s.tick < secs(this.temper.patience);
+    const calm = this.calm(w);
     const taste = TASTE[me.company];
     const foeHalls = s.players.filter(p => p.alive && p.team !== team).flatMap(p => s.map.halls[p.id].cells);
     const lobbers = foeGuns.filter(b => b.type === 'firepot').length;
@@ -322,7 +330,7 @@ export class Captain {
     const plans: { goals: number[]; weight: number }[] = [];
     for (const i of unreached) plans.push({ goals: [i.wreck!.cell], weight: reached.length === 0 ? 9 : reached.length === 1 || richness < 30 ? 4 : 1.8 });
     if (reached.length || !unreached.length) {
-      const calm = s.tick < secs(this.temper.patience);
+      const calm = this.calm(w);
       for (const p of s.players) {
         if (!p.alive || p.team === team || calm) continue;
         const shore: number[] = [];

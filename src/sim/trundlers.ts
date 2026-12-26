@@ -44,6 +44,12 @@ export function stepTrundlers(w: World) {
       w.events.push({ e: 'splat', cell: t.cell, owner: t.owner });
       continue;
     }
+    // Stranded for good: it climbs down a rope and turns up at the hall again.
+    t.lost = w.supply[w.team(t.owner)][t.cell] ? 0 : t.lost + 1;
+    if (t.lost > secs(ECONOMY.stranded)) {
+      s.scrap[t.cell] += t.load;
+      continue;
+    }
     move(w, t);
     alive.push(t);
   }
@@ -61,8 +67,8 @@ function spawn(w: World, p: Player) {
   const want = Math.min(ECONOMY.maxTrundlers, 1 + wrecksInReach(w, p.team).length * ECONOMY.perWreck);
   if (mine >= want) return;
   p.spawnAt = s.tick + secs(ECONOMY.spawnEvery);
-  const door = s.map.halls[p.id].cells[2];
-  s.trundlers.push({ id: s.nextId++, owner: p.id, cell: door, next: -1, step: 0, path: [], load: 0, timer: 0, job: null });
+  const door = s.map.halls[p.id].door;
+  s.trundlers.push({ id: s.nextId++, owner: p.id, cell: door, next: -1, step: 0, path: [], load: 0, timer: 0, lost: 0, job: null });
 }
 
 function findJob(w: World, t: Trundler) {

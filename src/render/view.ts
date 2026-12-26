@@ -11,6 +11,9 @@ import { Screen } from './screen';
 
 const YAW = Math.PI / 4;
 const PITCH = 0.6; // radians above the horizon
+/** Shot models, shared by every shot in flight. */
+const ball = (r: number, color: number) => ({ shape: new THREE.SphereGeometry(r, 7, 6), skin: new THREE.MeshBasicMaterial({ color }) });
+const BALLS = { small: ball(0.07, 0x14161c), big: ball(0.12, 0x14161c), pitch: ball(0.12, 0xffd91e) };
 const HIGH = 0.9; // how high islands' grass sits against the bridge deck, for picking
 
 interface Shown { key: string; obj: THREE.Object3D }
@@ -77,6 +80,10 @@ export class BattleView {
     for (const s of this.scrap.values()) this.scene.remove(s);
     this.walkers.clear(); this.shots.clear(); this.scrap.clear(); this.recoil.clear();
     if (this.land) this.scene.remove(this.land);
+    for (const g of this.shores) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    this.shores = [];
+    this.fx.clear();
+    this.shake = 0;
     this.wrecks = []; this.halls = []; this.people = [];
     this.land = new THREE.Group();
     this.scene.add(this.land);
@@ -84,11 +91,14 @@ export class BattleView {
     this.placeSun();
   }
   private land: THREE.Group | null = null;
+  private shores: THREE.Object3D[] = []; // islands are the only models made afresh for each map
 
   private buildLand() {
     const { map, players } = this.w.state, land = this.land!;
     for (const i of map.islands) {
-      land.add(islandModel(map, i));
+      const shore = islandModel(map, i);
+      this.shores.push(shore);
+      land.add(shore);
       if (i.wreck) {
         const hulk = wreckModel(i.id % 3);
         const cx = this.w.x(i.wreck.cell), cz = this.w.z(i.wreck.cell);
@@ -179,7 +189,8 @@ export class BattleView {
         if (b) this.recoil.set(b.id, 1);
         if (e.shot.type === 'firepot') this.fx.muzzle(fx, 1, fz, 0, 0, 1.1);
         else this.fx.muzzle(fx + dx * (e.shot.type === 'longtom' ? 1.05 : 0.75), 0.68, fz + dz * (e.shot.type === 'longtom' ? 1.05 : 0.75), dx, dz, e.shot.type === 'longtom' ? 1.5 : 0.8);
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(e.shot.type === 'swivel' ? 0.07 : 0.12, 7, 6), new THREE.MeshBasicMaterial({ color: e.shot.type === 'firepot' ? 0xffd91e : 0x14161c }));
+        const kind = BALLS[e.shot.type === 'firepot' ? 'pitch' : e.shot.type === 'longtom' ? 'big' : 'small'];
+        const ball = new THREE.Mesh(kind.shape, kind.skin);
         this.scene.add(ball);
         this.shots.set(e.shot.id, { obj: ball, shot: e.shot, dots: 0 });
       } else if (e.e === 'hit') {

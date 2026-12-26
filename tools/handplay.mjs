@@ -70,6 +70,7 @@ await page.getByRole('button', { name: 'How to play' }).click();
 await page.screenshot({ path: 'playtest-out/hand-help.png' });
 await page.getByRole('button', { name: 'Back' }).click();
 await page.getByRole('button', { name: 'Back to the battle' }).click();
+await page.keyboard.press('Space'); await page.keyboard.press('Space');
 check('and goes on', !(await get(() => plankfire.battle.paused)));
 // Burn the rival hall, to see the ending.
 await page.evaluate(() => { plankfire.battle.world.state.players[1].hall = 0.1; plankfire.battle.world.hurtHall(1, 1); });

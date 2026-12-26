@@ -74,7 +74,7 @@ export function buildMap(plan: MapPlan, rng: RngState): GameMap {
       for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 3; dx++) cells.push((bz + dz) * size + bx + dx);
       const row = (i.home === 0 ? bz : bz + 1) * size;
       const cottages = [row + bx - 1, row + bx + 3];
-      halls[i.home] = { island: i.id, cells, cottages };
+      halls[i.home] = { island: i.id, cells, cottages, door: cells[i.home === 0 ? 2 : 3] };
       solid.push(...cells, ...cottages);
     } else if (timber[i.id] > 0) {
       const cell = cz * size + cx;

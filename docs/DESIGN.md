@@ -20,21 +20,22 @@ The design page sets the rules, the feel and the look. This file records what it
 | Pitch on iron (Tallow) | Burns for 8 seconds and hurts what is there, but does not spread from iron or destroy it. | Keeps "iron never burns" true. |
 | What do guns aim at? | Swivel: guns, then works, the hall, trundlers, walls, planks. Long Tom: the first thing standing on its line, or else planks. Firepot: the best target in reach, magazines first. | Predictable. |
 | Wreckage | Half the cost, rounded up, left on the tile. If the tile falls, it is lost. Trundlers cross rival planks to get it. | Burning denies salvage; shooting does not. |
-| Trundlers | Two to a wreck, up to 9, replaced free every 5 seconds. | Losing them costs time, not the match. |
-| Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If both fall together, whoever hauled more timber wins. | Every match ends. |
+| Trundlers | Two to a wreck, up to 9, replaced free every 5 seconds. One with no way home for 10 seconds gives up and is replaced. | Losing them costs time, not the match. |
+| Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If both fall together, whoever hauled more timber wins, or else a coin toss. |
+| Damp roofs | Halls take half damage for the first 4 minutes. | A rush can hurt, but rarely ends a match before it starts. | Every match ends. |
 
 ## Numbers that moved
 
 | What | Page | Now | Why |
 |---|---|---|---|
 | Flat shots against planks | not given | 40% damage | At full damage Long Toms erased bridges, and whoever fired first won. |
-| Hall damage a shot | not given | Swivel 0.25, Long Tom 2, Firepot 2 | At 1, 4 and 3, a rush won in 90 seconds. |
+| Hall damage a shot | not given | Swivel 0.2, Long Tom 1.2, Firepot 1, magazine blast 8 | At 1, 4 and 3, a rush won in 90 seconds. |
 
 Fire spread (3 seconds, 1.5 in the dry wind), costs, ranges, the ten shots and the 12-minute dry wind are as on the page.
 
 ## The computer
 
-It uses the same commands and the same timber as a person. Harder levels think more often and more clearly, and only the easier ones hold back at the start. It never gets extra timber.
+It uses the same commands and the same timber as a person. Harder levels think more often and more clearly, and the easier ones hold back at the start unless attacked. It never gets extra timber.
 
 ## Look
 

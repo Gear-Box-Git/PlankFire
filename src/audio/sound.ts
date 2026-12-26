@@ -127,6 +127,7 @@ export class Sound {
     this.heat += (Math.min(1, this.guns / 9) - this.heat) * Math.min(1, dt * 0.25);
     if (!this.playing) { this.nextBeat = this.ctx.currentTime + 0.1; return; }
     const step = 60 / 104 / 2; // eighth notes
+    if (this.nextBeat < this.ctx.currentTime - 1) this.nextBeat = this.ctx.currentTime + 0.05; // back from a long sleep
     while (this.nextBeat < this.ctx.currentTime + 0.2) { this.score(this.beat++, this.nextBeat, step); this.nextBeat += step; }
   }
 

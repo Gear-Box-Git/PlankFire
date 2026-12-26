@@ -21,6 +21,7 @@ export function destroyBuild(w: World, b: Build, wreckage: boolean) {
 function explode(w: World, cell: number, owner: number) {
   const s = w.state;
   w.events.push({ e: 'blast', cell });
+  const halls = new Set<number>();
   for (let c = 0; c < s.tiles.length; c++) {
     const d = w.dist(c, cell);
     if (d > BLAST.ignite) continue;
@@ -29,8 +30,9 @@ function explode(w: World, cell: number, owner: number) {
     if (b) hurtBuild(w, b, BLAST.damage);
     hurtTile(w, c, BLAST.damage);
     const h = w.hallAt(c);
-    if (h >= 0) w.hurtHall(h, BLAST.hall);
+    if (h >= 0) halls.add(h);
   }
+  for (const h of halls) w.hurtHall(h, BLAST.hall);
   s.trundlers = s.trundlers.filter(t => w.dist(t.cell, cell) > BLAST.radius);
 }
 

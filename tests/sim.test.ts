@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Captain } from '../src/ai/captain';
 import { buildMap } from '../src/sim/map';
 import { VARIANTS } from '../src/sim/pieces';
-import { BUILDS, FIRE, LAY, SUPPLY, TICKS, TILE, WIND, secs, type BuildType, type CompanyId, type PieceType } from '../src/sim/rules';
-import type { Dir, State } from '../src/sim/state';
+import { destroyBuild } from '../src/sim/guns';
+import { BLAST, BUILDS, FIRE, HALL, LAY, SUPPLY, TICKS, TILE, WIND, secs, type BuildType, type CompanyId, type PieceType } from '../src/sim/rules';
+import type { Dir } from '../src/sim/state';
 import { World, fingerprint } from '../src/sim/world';
 
 /** Two homes with nothing but sky between them, so that each rule can be tried alone. */
@@ -197,17 +198,56 @@ describe('timber', () => {
   });
 });
 
+describe('things a review once found', () => {
+  it('nothing can be built on a plank that has just gone', () => {
+    const w = arena(), x = shore(w, 25);
+    planks(w, 0, row(w, x, 25, 4));
+    expect(w.issue(0, { do: 'axe', cell: at(w, x + 1, 25) })).toBe(true);
+    expect(w.issue(0, { do: 'build', type: 'pump', cell: at(w, x + 1, 25), dir: 0 })).toBe(false);
+    expect(w.issue(0, { do: 'build', type: 'pump', cell: at(w, x + 3, 25), dir: 0 })).toBe(false); // cut off, at once
+  });
+  it('a drawbridge resting on planks still lifts in its middle, or cannot be laid', () => {
+    const w = arena(), x = shore(w, 25), hand = w.state.players[0].hand[0];
+    planks(w, 0, [at(w, x + 1, 25)]);
+    hand.piece = 'draw';
+    expect(w.issue(0, { do: 'lay', slot: 0, variant: 0, cell: at(w, x, 25) })).toBe(true);
+    expect(row(w, x, 25, 4).map(c => w.state.tiles[c]!.lifts)).toEqual([false, false, true, false]);
+    const v = arena();
+    planks(v, 0, [at(v, x + 1, 25), at(v, x + 2, 25)]);
+    expect(v.canLay(0, 'draw', 0, at(v, x, 25))).toBe(null);
+  });
+  it('stranded trundlers are replaced', () => {
+    const w = arena(undefined, true), x = shore(w, 24);
+    let far = x;
+    while (w.state.map.ground[at(w, far, 24)] < 0) far++;
+    planks(w, 0, row(w, x, 24, far - x));
+    const lost = () => w.state.trundlers.filter(t => t.owner === 0 && !w.supply[0][t.cell]).length;
+    for (let i = 0; i < 60 * TICKS && !w.state.trundlers.some(t => t.owner === 0 && w.x(t.cell) > far); i++) w.step();
+    w.issue(0, { do: 'axe', cell: at(w, x, 24) });
+    w.step();
+    expect(lost()).toBeGreaterThan(0);
+    run(w, 11);
+    expect(lost()).toBe(0);
+  });
+  it('one blast hurts a hall once', () => {
+    const w = arena(), door = w.state.map.halls[0].door;
+    w.state.tick = secs(HALL.dewUntil);
+    const m = put(w, 0, 'magazine', door + 1);
+    m.hp = 0;
+    destroyBuild(w, m, true);
+    expect(w.state.players[0].hall).toBe(HALL.hp - BLAST.hall);
+  });
+});
+
 describe('whole matches', () => {
   const play = (seed: number, minutes: number) => {
     const w = World.create({ seed, players: [{ company: 'ironwrights' }, { company: 'tallow' }] });
     const captains = [new Captain(0, 'fierce', seed), new Captain(1, 'steady', seed)];
-    const mids: State[] = [];
     while (w.state.winner < 0 && w.state.tick < minutes * 60 * TICKS) {
       for (const c of captains) for (const cmd of c.think(w)) w.issue(c.player, cmd);
       w.step();
-      if (w.state.tick === 2000) mids.push(JSON.parse(JSON.stringify(w.state)));
     }
-    return { w, mid: mids[0] };
+    return { w };
   };
   it('always end', () => {
     for (const seed of [11, 12]) expect(play(seed, 26).w.state.winner).toBeGreaterThanOrEqual(0);
@@ -215,18 +255,23 @@ describe('whole matches', () => {
   it('replay exactly from the same seed', () => {
     expect(fingerprint(play(5, 3).w.state)).toBe(fingerprint(play(5, 3).w.state));
   }, 60_000);
-  it('carry on identically from a saved state', () => {
-    const { mid } = play(5, 2);
-    const a = new World(JSON.parse(JSON.stringify(mid))), b = new World(JSON.parse(JSON.stringify(mid)));
-    run(a, 30);
-    run(b, 30);
-    expect(fingerprint(a.state)).toBe(fingerprint(b.state));
-  });
+  it('carry on identically from a save, computers and all', () => {
+    const w = World.create({ seed: 5, players: [{ company: 'ironwrights' }, { company: 'tallow' }] });
+    const go = (v: World, captains: Captain[], ticks: number) => {
+      for (let i = 0; i < ticks; i++) { for (const c of captains) for (const cmd of c.think(v)) v.issue(c.player, cmd); v.step(); }
+      return fingerprint(v.state);
+    };
+    const first = [0, 1].map(p => new Captain(p, 'fierce', 5));
+    go(w, first, 2000);
+    const saved = JSON.parse(JSON.stringify({ state: w.state, minds: first.map(c => c.memory) }));
+    const again = [0, 1].map(p => new Captain(p, 'fierce', 5, saved.minds[p]));
+    expect(go(new World(saved.state), again, 1500)).toBe(go(w, first, 1500));
+  }, 60_000);
   it('refuse nonsense orders without harm', () => {
     const w = arena(), before = fingerprint(w.state);
     for (const cmd of [
       { do: 'lay', slot: 9, variant: 0, cell: 5 }, { do: 'lay', slot: 0, variant: 99, cell: 5 }, { do: 'build', type: 'toString', cell: 5, dir: 0 },
-      { do: 'axe', cell: -1 }, { do: 'axe', cell: 1.5 }, { do: 'torch', cell: 1e9 }, { do: 'lift', cell: 3 }, { do: 'discard', slot: -1 }, { do: 'win' },
+      { do: 'axe', cell: -1 }, { do: 'axe', cell: 1.5 }, { do: 'torch', cell: 1e9 }, { do: 'lift', cell: 3 }, { do: 'discard', slot: -1 }, { do: 'win' }, null, { do: 'lay', slot: 0, variant: 'length', cell: 700 },
     ]) expect(w.issue(0, cmd as never)).toBe(false);
     expect(fingerprint(w.state)).toBe(before);
   });

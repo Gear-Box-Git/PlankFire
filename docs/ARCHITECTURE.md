@@ -21,7 +21,7 @@ tools/        arena (computers fight), playtest and handplay (real browser)
 
 1. **The simulation is alone.** `src/sim` imports nothing from outside itself.
 2. **One way in, one way out.** Everything a player does is a `Command` through `World.issue`. Everything that happens is a `SimEvent` from `World.drain`.
-3. **State is plain data.** `World.state` can be turned into JSON and back at any tick and the match goes on identically. Saves, replays and multiplayer rest on this. Anything rebuilt from state (`supply`) lives on `World`.
+3. **State is plain data.** `World.state` can be turned into JSON and back at any tick and the match goes on identically. Saves, replays and multiplayer rest on this. Anything rebuilt from state (`supply`) lives on `World`. A computer player's `memory` is plain data too, and must be saved beside the state.
 4. **Same seed, same orders, same match.** Random choices in the simulation use `state.rng`. Use `Math.sqrt` but not `Math.sin` and friends inside a tick: they can differ between machines. Map making does use them, so in multiplayer the host sends the finished map.
 5. **Players have teams.** Ownership checks go through `World.hostile` and `World.team`, never `owner === me`, so that shared bridges work.
 6. **Numbers go in `rules.ts`** and a change of rule goes in `DESIGN.md`.

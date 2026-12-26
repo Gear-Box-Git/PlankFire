@@ -55,5 +55,5 @@ button:disabled { opacity: .45; cursor: default; }
 .sheet h3 { margin: 12px 0 2px; font-size: 17px; }
 kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(--brass); padding: 0 5px; background: var(--wood); }
 .version { font-size: 14px; opacity: .8; }
-@media (max-width: 1180px) { .hall { bottom: 118px; width: 160px; } .tray { max-width: 98vw; } .tip { bottom: 118px; max-width: 46vw; } }
+@media (max-width: 1330px) { .hall { bottom: 118px; width: 160px; } .tray { max-width: 98vw; } .tip { bottom: 118px; max-width: 46vw; } }
 @media (max-width: 900px) { .card { width: 60px; } .card.tool { width: 44px; } .card svg { width: 48px; } .tray { gap: 3px; } }

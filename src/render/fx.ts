@@ -142,6 +142,8 @@ export class Effects {
     pool.mesh.setColorAt(pool.n++, this.c.set(color));
   }
 
+  clear() { this.bits = []; }
+
   begin() {
     this.frame++;
     for (const k of Object.values(this.pools)) k.n = 0;

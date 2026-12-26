@@ -29,17 +29,17 @@ export const BUILDS: Record<BuildType, BuildRule> = {
   swivel: {
     name: 'Swivel', cost: 2, hp: 40, time: 2,
     blurb: 'Light gun. Turns to face anything within 4 tiles.', beatenBy: 'being outranged',
-    gun: { min: 0, range: 4, damage: 6, reload: 1.2, hall: 0.25, flight: 14 },
+    gun: { min: 0, range: 4, damage: 6, reload: 1.2, hall: 0.2, flight: 14 },
   },
   longtom: {
     name: 'Long Tom', cost: 5, hp: 70, time: 4,
     blurb: 'Heavy gun. Fires down one straight line, up to 12 tiles.', beatenBy: 'anything off to the side',
-    gun: { min: 0, range: 12, damage: 28, reload: 4.5, hall: 2, flight: 18, line: true },
+    gun: { min: 0, range: 12, damage: 28, reload: 4.5, hall: 1.2, flight: 18, line: true },
   },
   firepot: {
     name: 'Firepot', cost: 4, hp: 40, time: 4,
     blurb: 'Lobs burning pitch over walls and sets planks alight.', beatenBy: 'pumps, iron, or getting closer than 3 tiles',
-    gun: { min: 3, range: 9, damage: 10, reload: 9, hall: 2, flight: 5, lob: true },
+    gun: { min: 3, range: 9, damage: 10, reload: 9, hall: 1, flight: 5, lob: true },
   },
   palisade: {
     name: 'Palisade', cost: 1, hp: 90, time: 1,
@@ -111,11 +111,16 @@ export const ECONOMY = {
   loadedSpeed: 1.1,
   perWreck: 2,
   maxTrundlers: 9,
+  stranded: 10, // seconds with no way home before a trundler gives up
   spawnEvery: 5,
   scrap: 0.5, // share of a build's cost left as wreckage
 };
 
-export const HALL = { hp: 100 };
+export const HALL = {
+  hp: 100,
+  dewUntil: 4 * 60, // the roofs are damp until then,
+  dew: 0.5, // and take this share of any harm
+};
 
 export const WIND = {
   dryAt: 12 * 60,

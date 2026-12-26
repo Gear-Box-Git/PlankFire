@@ -24,7 +24,7 @@ export interface GameMap {
   /** Cells taken by halls and shipwrecks: you can walk past but not build there. */
   solid: number[];
   /** Cottages are only for show, but nothing can be built on them. */
-  halls: { island: number; cells: number[]; cottages: number[] }[];
+  halls: { island: number; cells: number[]; cottages: number[]; door: number }[];
 }
 
 export interface Tile {
@@ -64,6 +64,7 @@ export interface Trundler {
   path: number[];
   load: number;
   timer: number;
+  lost: number; // ticks spent with no way home
   job: { kind: 'wreck'; island: number } | { kind: 'scrap'; cell: number } | null;
 }
 

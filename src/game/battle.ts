@@ -21,9 +21,10 @@ export class Battle {
   private captains: Captain[];
   private lag = 0;
   private hover = -1;
-  private turn = 0;
   private dir: Dir | null = null;
-  private lastVariant = -1;
+  /** The way round the player last chose for each piece, kept wherever it still fits. */
+  private ways = new Map<string, number>();
+  private choices: Fit[] = [];
   private fit: Fit | null = null;
   private keys = new Set<string>();
   private drag: { x: number; y: number; moved: number } | null = null;
@@ -40,7 +41,7 @@ export class Battle {
     if (plan.watch) this.captains.push(new Captain(0, plan.level, plan.seed));
     this.hud = new Hud({
       pick: t => { this.choose(t); sound.click(); },
-      discard: slot => this.order({ do: 'discard', slot }, 'Swapping a piece costs 1 timber'),
+      discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
@@ -60,7 +61,6 @@ export class Battle {
     const same = JSON.stringify(t) === JSON.stringify(this.tool);
     this.tool = same ? null : t;
     this.dir = null;
-    this.turn = 0;
   }
 
   private order(cmd: Command, why = ''): boolean {
@@ -78,6 +78,7 @@ export class Battle {
       if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over) return;
       const k = e.key.toLowerCase();
       if (k === 'escape') { if (this.tool) this.choose(null); else onPause(); return; }
+      if ((k === 'p' || k === ' ') && !e.repeat) { onPause(); return; }
       if (this.paused) return;
       this.keys.add(k);
       if (e.repeat) return;
@@ -87,7 +88,6 @@ export class Battle {
       else if (k === 't') this.choose({ kind: 'torch' });
       else if (k === 'r') this.rotate(e.shiftKey ? -1 : 1);
       else if (k === 'f') this.speed = this.speed === 1 ? 2 : 1;
-      else if (k === 'p' || k === ' ') onPause();
       else if (k === 'home' || k === 'h') { const hall = this.world.state.map.halls[this.me].cells[2]; this.view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1); }
     });
     on('keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -119,7 +119,11 @@ export class Battle {
 
   private rotate(by: number) {
     if (this.tool?.kind === 'build') this.dir = (((this.dir ?? guessDir(this.world, this.me, this.tool.type, Math.max(0, this.hover))) + by + 4) % 4) as Dir;
-    else { this.turn += by; this.lastVariant = -1; }
+    else if (this.tool?.kind === 'piece' && this.fit) {
+      const piece = this.world.state.players[this.me].hand[this.tool.slot].piece!;
+      const ways = [...new Set(this.choices.map(f => f.variant))];
+      this.ways.set(piece, ways[(ways.indexOf(this.fit.variant) + by + ways.length) % ways.length]);
+    }
     this.sound.click();
   }
 
@@ -130,14 +134,15 @@ export class Battle {
     if (cell < 0) return;
     if (!t) {
       const tile = w.state.tiles[cell];
-      if (tile?.owner === this.me && w.state.pieces[tile.piece]?.type === 'draw') this.order({ do: 'lift', cell }, 'It cannot move while it is burning');
+      if (tile?.owner === this.me && w.state.pieces[tile.piece]?.type === 'draw')
+        this.order({ do: 'lift', cell }, w.state.pieces[tile.piece].cells.some(k => (w.state.tiles[k]?.liveAt ?? 0) > w.state.tick) ? 'Still being laid' : 'It cannot move now');
       return;
     }
     if (t.kind === 'piece') {
       const piece = w.state.players[this.me].hand[t.slot].piece;
       if (!piece) return;
       if (!this.fit) { this.sound.refuse(); this.hud.say('A span must start beside your island or bridge, over open sky'); return; }
-      if (this.order({ do: 'lay', slot: t.slot, variant: this.fit.variant, cell: this.fit.cell }, 'A span costs 1 timber')) { this.lastVariant = this.fit.variant; this.turn = 0; }
+      if (this.order({ do: 'lay', slot: t.slot, variant: this.fit.variant, cell: this.fit.cell }, 'A span costs 1 timber')) this.ways.set(piece, this.fit.variant);
     } else if (t.kind === 'build') {
       const why = w.whyNotBuild(this.me, t.type, cell);
       if (why) { this.sound.refuse(); this.hud.say(why); return; }
@@ -158,9 +163,8 @@ export class Battle {
       const piece = w.state.players[this.me].hand[t.slot].piece;
       const all = piece ? fits(w, this.me, piece, c) : [];
       if (all.length) {
-        const kept = this.turn === 0 ? all.find(f => f.variant === this.lastVariant) : undefined;
-        this.fit = kept ?? all[((this.turn % all.length) + all.length) % all.length];
-        if (this.turn !== 0) this.lastVariant = -1;
+        this.choices = all;
+        this.fit = all.find(f => f.variant === this.ways.get(piece!)) ?? all[0];
         ghost = { cells: this.fit.cells, ok: w.state.players[this.me].timber >= LAY.cost };
       } else if (piece && w.state.map.ground[c] < 0 && !w.state.tiles[c]) ghost = { cells: [c], ok: false };
     } else if (t?.kind === 'build' && c >= 0) {

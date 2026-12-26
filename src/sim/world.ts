@@ -1,6 +1,6 @@
 import { scatterMap } from './map';
 import { LIFTS, VARIANTS } from './pieces';
-import { weighted } from './rng';
+import { next, weighted } from './rng';
 import {
   BUILDS, COMPANIES, ECONOMY, HALL, LAY, PIECES, SUPPLY, TILE, WIND, secs,
   type BuildType, type CompanyId, type PieceType,
@@ -23,8 +23,7 @@ export interface Setup {
  */
 export class World {
   events: SimEvent[] = [];
-  /** Per team: 1 where the hall can reach by its own bridges and islands. */
-  supply: Uint8Array[] = [];
+  private reachable: Uint8Array[] = [];
   private stale = true;
   readonly size: number;
 
@@ -57,6 +56,12 @@ export class World {
   }
 
   // ---- lookups ----
+
+  /** Per team: 1 where the hall can reach by its own bridges and islands. Always up to date. */
+  get supply(): Uint8Array[] {
+    if (this.stale) this.refresh();
+    return this.reachable;
+  }
 
   x = (cell: number) => cell % this.size;
   z = (cell: number) => Math.floor(cell / this.size);
@@ -112,10 +117,10 @@ export class World {
   refresh() {
     this.stale = false;
     const teams = Math.max(...this.state.players.map(p => p.team)) + 1;
-    this.supply = Array.from({ length: teams }, () => new Uint8Array(this.size * this.size));
+    this.reachable = Array.from({ length: teams }, () => new Uint8Array(this.size * this.size));
     for (const p of this.state.players) {
       if (!p.alive) continue;
-      const seen = this.supply[p.team];
+      const seen = this.reachable[p.team];
       const queue = this.state.map.halls[p.id].cells.filter(c => !seen[c]);
       for (const c of queue) seen[c] = 1;
       for (let i = 0; i < queue.length; i++)
@@ -136,7 +141,7 @@ export class World {
 
   private isSupplied(b: Build): boolean {
     const team = this.team(b.owner);
-    if (this.supply[team][b.cell]) return true;
+    if (this.reachable[team][b.cell]) return true;
     if (!BUILDS[b.type].gun) return false;
     return this.state.builds.some(m =>
       m && m.type === 'magazine' && m.readyAt <= this.state.tick && this.team(m.owner) === team &&
@@ -165,6 +170,8 @@ export class World {
       if (t && this.team(t.owner) !== team) return null;
       if (!t && map.ground[c] < 0) cells.push(c);
     }
+    // A drawbridge that could never lift is no drawbridge.
+    if (type === 'draw' && !this.lifting(v.cells, ax, az).some(c => cells.includes(c))) return null;
     for (let d = 0; d < 4; d++) {
       const n = this.near(anchor, d);
       if (n < 0 || !this.supply[team][n]) continue;
@@ -175,6 +182,10 @@ export class World {
     return null;
   }
 
+  /** The cells of a drawbridge that lift: always its middle, whatever parts of it rest on something. */
+  private lifting = (cells: readonly (readonly [number, number])[], ax: number, az: number) =>
+    LIFTS.map(i => (az + cells[i][1]) * this.size + ax + cells[i][0]);
+
   /** Why a build cannot go on a cell, or null if it can. */
   whyNotBuild(player: number, type: BuildType, cell: number): string | null {
     const s = this.state, team = this.team(player);
@@ -184,7 +195,7 @@ export class World {
 
   whyNotSite(team: number, type: BuildType, cell: number): string | null {
     const s = this.state;
-    if (!this.supply[team][cell]) return 'Must be on your own bridge or an island you have reached';
+    if (!this.supply[team][cell] || (s.map.ground[cell] < 0 && !this.tile(cell))) return 'Must be on your own bridge or an island you have reached';
     if (s.builds[cell]) return 'Something is already there';
     if (s.map.solid.includes(cell)) return 'No room here';
     const t = s.tiles[cell];
@@ -211,7 +222,9 @@ export class World {
   /** Carry out an order. Returns false, and changes nothing, if it is not allowed. */
   issue(player: number, cmd: Command): boolean {
     const s = this.state, p = s.players[player];
-    if (!p?.alive || s.winner >= 0) return false;
+    if (!p?.alive || s.winner >= 0 || typeof cmd !== 'object' || !cmd) return false;
+    if ('slot' in cmd && !Number.isInteger(cmd.slot)) return false;
+    if ('variant' in cmd && !Number.isInteger(cmd.variant)) return false;
     const cell = 'cell' in cmd ? cmd.cell : 0;
     if (!Number.isInteger(cell) || cell < 0 || cell >= s.tiles.length) return false;
 
@@ -227,12 +240,13 @@ export class World {
         const iron = type === 'iron';
         const id = s.nextId++;
         const slots = iron ? COMPANIES[p.company].ironSlots : PIECES[type].slots;
+        const lifts = type === 'draw' ? this.lifting(VARIANTS.draw[cmd.variant].cells, this.x(cell), this.z(cell)) : [];
         s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
         cells.forEach((c, i) => {
           s.tiles[c] = {
             iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank,
             liveAt: s.tick + secs(LAY.perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
-            lifts: type === 'draw' && LIFTS.includes(i),
+            lifts: lifts.includes(c),
           };
         });
         slot.piece = null;
@@ -315,10 +329,13 @@ export class World {
     this.events.push({ e: 'fall', cell, owner: t.owner, iron: t.iron });
   }
 
+  /** Morning dew: thatch and tar are slow to catch in the opening minutes. */
+  get dew() { return this.state.tick < secs(HALL.dewUntil); }
+
   hurtHall(player: number, amount: number) {
     const p = this.state.players[player];
     if (!p.alive) return;
-    p.hall = Math.max(0, p.hall - amount);
+    p.hall = Math.max(0, p.hall - amount * (this.dew ? HALL.dew : 1));
     this.events.push({ e: 'hallhit', player, hp: p.hall });
   }
 
@@ -351,9 +368,14 @@ export class World {
     const s = this.state;
     const standing = s.players.filter(p => p.alive);
     if (standing.every(p => p.hall > 0)) return;
-    // If the last halls fall on the same tick, the side that hauled more timber takes it.
+    // If the last halls fall on the same tick, the side that hauled more timber takes it, or else the toss of a coin.
     const best = Math.max(...standing.map(p => p.hall));
-    const spared = best > 0 ? null : [...standing].sort((a, b) => b.stats.hauled - a.stats.hauled || a.id - b.id)[0];
+    let spared: Player | null = null;
+    if (best <= 0) {
+      const most = Math.max(...standing.map(p => p.stats.hauled));
+      const level = standing.filter(p => p.stats.hauled === most);
+      spared = level[Math.floor(next(s.rng) * level.length)];
+    }
     for (const p of standing) {
       if (p.hall > 0 || p === spared) continue;
       p.alive = false;
