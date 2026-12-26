@@ -96,3 +96,14 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 /* On a short screen the sheet scrolls, but the way on and the way back stay in sight. */
 .sheet > .row:last-child { position: sticky; bottom: 0; background: var(--plank); margin: 8px 0 -14px; padding: 8px 0 14px; z-index: 1; }
 .sheet .row .big { flex: 1; width: auto; margin: 0; }
+.live .corner button:first-child { display: none; }
+.halt { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 800; }
+.sheet input.text { font: 700 19px "Alegreya Sans"; padding: 7px 10px; color: #2c1f14; background: #efe3c8; border: 2px solid var(--brass); }
+.sheet input.code { text-transform: uppercase; letter-spacing: .2em; width: 10em; }
+.sheet .bigcode { font: 700 46px/1 Grenze, serif; letter-spacing: .12em; user-select: text; }
+.seats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 14px; }
+.seats button { text-align: left; display: block; width: 100%; } .seats small { display: block; font-weight: 700; opacity: .85; }
+.seats .me { border-color: #fff; } .seats button:disabled { opacity: 1; }
+.seats button.empty { opacity: .7; }
+.lobby { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; } .lobby h3:first-child { margin-top: 0; } .sheet .bigcode + button + p { flex: 1; margin: 0; align-self: center; }
+.live .corner button:last-child { font-size: 0; } .live .corner button:last-child::after { content: 'Menu'; font-size: 17px; }

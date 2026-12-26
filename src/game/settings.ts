@@ -20,10 +20,12 @@ export interface Settings {
   full: boolean;
   /** Keys that differ from the usual ones, by action: see keys.ts. */
   keys: Record<string, string>;
+  /** What other people see you as. */
+  name: string;
 }
 
 const KEY = 'plankfire.settings';
-export const FRESH: Readonly<Settings> = { volume: 0.7, music: 0.5, effects: 0.8, ambience: 0.7, mute: false, pixel: 2, taught: false, size: 1, scroll: 1, edge: false, shake: true, full: false, keys: {} };
+export const FRESH: Readonly<Settings> = { volume: 0.7, music: 0.5, effects: 0.8, ambience: 0.7, mute: false, pixel: 2, taught: false, size: 1, scroll: 1, edge: false, shake: true, full: false, keys: {}, name: '' };
 
 /** What was stored, with anything missing or of the wrong kind put back to its usual value. */
 export function readSettings(text: string | null): Settings {

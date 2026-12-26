@@ -1,5 +1,6 @@
 import type { Sound } from '../audio/sound';
 import { newId, type Battle, type BattlePlan } from '../game/battle';
+import type { Feed } from '../game/feed';
 import type { Save, SavedBattle } from '../game/saves';
 import { el } from '../ui/hud';
 
@@ -33,7 +34,7 @@ export interface Host {
   sound: Sound;
   battle(): Battle;
   mode(battle: Battle): Mode;
-  start(plan: BattlePlan, saved?: SavedBattle): void;
+  start(plan: BattlePlan, saved?: SavedBattle, feed?: Feed): void;
   /** Show two computers fighting behind the main menu. */
   demo(): void;
 }
@@ -79,7 +80,8 @@ export class Menus {
 
   close() { this.pile = []; this.draw(); }
 
-  start(plan: BattlePlan) { this.close(); this.host.start(plan); }
+  /** Begin a battle. One with other people in it gets its orders from a `feed`. */
+  start(plan: BattlePlan, feed?: Feed) { this.close(); this.host.start(plan, undefined, feed); }
 
   /** Go on with a saved battle. One kept on purpose becomes a battle of its own, so that it never replaces a later autosave. */
   resume(save: Save) {

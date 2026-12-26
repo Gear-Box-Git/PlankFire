@@ -6,6 +6,7 @@ import './ui/style.css';
 import { Sound } from './audio/sound';
 import { MISSIONS, planFor } from './campaign/missions';
 import { Battle, type BattlePlan } from './game/battle';
+import type { Feed } from './game/feed';
 import { dropAuto, type SavedBattle } from './game/saves';
 import { desktop } from './game/screen';
 import { settings, whenSettingsChange } from './game/settings';
@@ -39,9 +40,9 @@ try {
 
 const modeOf = (b: Battle) => MODES.find(m => m.id === b.plan.mode) ?? skirmish;
 
-function start(plan: BattlePlan, saved?: SavedBattle) {
+function start(plan: BattlePlan, saved?: SavedBattle, feed?: Feed) {
   battle?.dispose();
-  battle = new Battle(canvas, view, sound, structuredClone(plan), over, pause, saved);
+  battle = new Battle(canvas, view, sound, structuredClone(plan), over, pause, saved, feed);
   battle.covered = () => menus?.isOpen ?? false;
   battle.onOver = won => { dropAuto(battle.id); if (!battle.plan.watch) modeOf(battle).finished?.(battle, won); };
   savedAt = battle.world.state.tick;
