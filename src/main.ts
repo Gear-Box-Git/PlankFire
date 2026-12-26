@@ -11,7 +11,7 @@ import { saveSettings, settings } from './game/settings';
 import { BattleView } from './render/view';
 import { BUILDS, COMPANIES, PIECES, TICKS, type CompanyId, type PieceType } from './sim/rules';
 import { World } from './sim/world';
-import { BUILD_ORDER, el } from './ui/hud';
+import { BUILD_ORDER, buildKey, el } from './ui/hud';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
@@ -59,11 +59,21 @@ function start(plan: BattlePlan) {
   show(null);
 }
 
+/** One of the other companies. */
+function anyone(not: CompanyId): CompanyId {
+  const others = (Object.keys(COMPANIES) as CompanyId[]).filter(c => c !== not);
+  return others[Math.floor(Math.random() * others.length)];
+}
+function matched() {
+  const company = anyone('ironwrights');
+  return { company, rival: anyone(company) };
+}
+
 /** Two computers fight behind the title. */
-const demo = () => start({ seed: seed(), company: 'ironwrights', rival: 'tallow', level: 'fierce', coach: false, watch: true });
+const demo = () => start({ seed: seed(), ...matched(), level: 'fierce', coach: false, watch: true });
 
 function play() {
-  const rival: CompanyId = choice.company === 'tallow' ? 'ironwrights' : 'tallow';
+  const rival = anyone(choice.company);
   start({ seed: seed(), company: choice.company, rival, level: choice.level, coach: !settings.taught });
 }
 
@@ -81,7 +91,7 @@ function title() {
     s.append(el('h3', '', label), row);
     if (note) s.append(blurb);
   };
-  pick<CompanyId>('Your company', [['ironwrights', 'The Ironwrights'], ['tallow', 'The Tallow Company']], () => choice.company, v => (choice.company = v), v => COMPANIES[v].blurb);
+  pick<CompanyId>('Your company', [['ironwrights', 'The Ironwrights'], ['tallow', 'The Tallow Company'], ['kitehands', 'The Kitehands']], () => choice.company, v => (choice.company = v), v => COMPANIES[v].blurb);
   pick<Level>('Your rival', [['gentle', 'Gentle'], ['steady', 'Steady'], ['fierce', 'Fierce']], () => choice.level, v => (choice.level = v));
   s.append(button('Start the battle', play, 'big'));
   const row = el('div', 'row');
@@ -96,7 +106,7 @@ function howTo(back: () => void) {
   const [c, s] = sheet();
   s.style.width = 'min(760px, 94vw)';
   s.append(el('h2', '', 'How to play'), el('p', '', 'Lay bridges to reach shipwrecks for timber. Plant guns on your bridges and islands. They fire by themselves. Take the rival hall from 100 to 0 to win.'));
-  s.append(el('table', '', BUILD_ORDER.map((b, i) => `<tr><th>${BUILDS[b].name}</th><td>${BUILDS[b].cost}</td><td>${BUILDS[b].blurb} Beaten by ${BUILDS[b].beatenBy}.</td><td><kbd>${i + 4}</kbd></td></tr>`).join('')));
+  s.append(el('table', '', BUILD_ORDER.map((b, i) => `<tr><th>${BUILDS[b].name}</th><td>${BUILDS[b].cost}</td><td>${BUILDS[b].blurb} Beaten by ${BUILDS[b].beatenBy}.${BUILDS[b].only ? ' Only the Kitehands have it.' : ''}</td><td><kbd>${buildKey(i)}</kbd></td></tr>`).join('')));
   s.append(el('p', '', `Every span costs 1 timber. ${(Object.keys(PIECES) as PieceType[]).map(p => `<b>${PIECES[p].name}</b>: ${PIECES[p].blurb}`).join(' ')}`));
   s.append(el('p', '', 'Fire takes the next plank every 3 seconds. Cut ahead of it with the Axe <kbd>X</kbd>, lift a drawbridge, or keep a Pump close. After 12 minutes a dry wind doubles its speed. Hall roofs are damp for the first 4 minutes and take half harm.'));
   s.append(el('p', '', '<kbd>1</kbd> to <kbd>3</kbd> pick a span, <kbd>R</kbd> turns it, <kbd>T</kbd> takes the torch, right-click puts a tool away. Drag or <kbd>W A S D</kbd> to look around, wheel to zoom, <kbd>Space</kbd> to pause, <kbd>F</kbd> for speed, <kbd>H</kbd> to go home.'));

@@ -76,6 +76,7 @@ export class Sound {
       case 'fire':
         this.guns = Math.min(14, this.guns + 1);
         if (e.shot.type === 'swivel') { this.hiss(t, 0.16, 2600 * r, 0.3 * v); this.tone(t, 0.12, 190 * r, 60, 0.35 * v); }
+        else if (e.shot.type === 'kite') this.tone(t, 0.55, 1500 * r, 420, 0.1 * v); // a falling whistle
         else if (e.shot.type === 'longtom') { this.hiss(t, 0.7, 1500 * r, 0.6 * v); this.tone(t, 0.45, 120 * r, 32, 0.95 * v); }
         else { this.tone(t, 0.3, 90 * r, 180, 0.5 * v); this.hiss(t, 0.9, 700, 0.2 * v, 1, 'bandpass', this.master, 2); }
         break;
@@ -88,6 +89,9 @@ export class Sound {
       case 'lay': for (let i = 0; i < 3; i++) { this.tone(t + i * 0.13, 0.07, e.iron ? 900 * r : 300 * r, e.iron ? 700 : 150, 0.22 * v, e.iron ? 'square' : 'triangle'); this.hiss(t + i * 0.13, 0.05, 2400, 0.14 * v); } break;
       case 'build': for (let i = 0; i < 4; i++) this.tone(t + i * 0.11, 0.05, 520 * r, 300, 0.16 * v, 'triangle'); break;
       case 'lift': this.tone(t, 0.6, 130, 210, 0.13 * v, 'sawtooth'); break;
+      case 'launch': for (let i = 0; i < 4; i++) this.hiss(t + i * 0.09, 0.08, 1500 * r, 0.13 * v, 1, 'bandpass'); break;
+      case 'snag': this.tone(t, 0.14, 880 * r, 820, 0.12 * v, 'triangle'); break;
+      case 'cut': this.tone(t, 0.3, 1250 * r, 260, 0.22 * v, 'triangle'); this.hiss(t, 0.7, 900, 0.15 * v, 1, 'bandpass'); break;
       case 'dry': this.hiss(t, 3.5, 300, 0.5, 2.5, 'bandpass', this.master, 4); break;
       case 'splat': this.tone(t, 0.25, 700, 160, 0.13 * v, 'square'); break;
       case 'over': [0, 4, 7, 12].forEach((n, i) => this.pluck(t + i * 0.22, 293.7 * 2 ** (n / 12), 0.9, 0.3, this.master)); break;

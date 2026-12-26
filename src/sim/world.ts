@@ -9,6 +9,7 @@ import type { Build, Command, GameMap, Player, SimEvent, State, Tile } from './s
 import { DX, DZ } from './state';
 import { stepFire, ignite } from './fire';
 import { stepGuns, destroyBuild } from './guns';
+import { stepKites } from './kites';
 import { stepTrundlers } from './trundlers';
 
 export interface Setup {
@@ -45,7 +46,7 @@ export class World {
     const state: State = {
       tick: 0, rng, nextId: 1, map, players,
       tiles: new Array(n).fill(null), builds: new Array(n).fill(null), scrap: new Array(n).fill(0),
-      pieces: {}, trundlers: [], shots: [], winner: -1,
+      pieces: {}, trundlers: [], shots: [], kites: [], winner: -1,
     };
     const w = new World(state);
     for (const p of players) {
@@ -189,6 +190,8 @@ export class World {
   /** Why a build cannot go on a cell, or null if it can. */
   whyNotBuild(player: number, type: BuildType, cell: number): string | null {
     const s = this.state, team = this.team(player);
+    const only = BUILDS[type].only;
+    if (only && s.players[player].company !== only) return `Only ${COMPANIES[only].name.replace('The ', 'the ')} can build this`;
     if (s.players[player].timber < BUILDS[type].cost) return `Needs ${BUILDS[type].cost} timber`;
     return this.whyNotSite(team, type, cell);
   }
@@ -239,18 +242,19 @@ export class World {
         p.stats.laid++;
         const iron = type === 'iron';
         const id = s.nextId++;
+        const perTile = LAY.perTile * COMPANIES[p.company].layTime;
         const slots = iron ? COMPANIES[p.company].ironSlots : PIECES[type].slots;
         const lifts = type === 'draw' ? this.lifting(VARIANTS.draw[cmd.variant].cells, this.x(cell), this.z(cell)) : [];
         s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
         cells.forEach((c, i) => {
           s.tiles[c] = {
             iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank,
-            liveAt: s.tick + secs(LAY.perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
+            liveAt: s.tick + secs(perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
             lifts: lifts.includes(c),
           };
         });
         slot.piece = null;
-        slot.dealAt = s.tick + secs(LAY.perTile * cells.length);
+        slot.dealAt = s.tick + secs(perTile * cells.length);
         this.events.push({ e: 'lay', cells, owner: player, iron });
         return true;
       }
@@ -356,6 +360,7 @@ export class World {
 
     stepFire(this);
     stepGuns(this);
+    stepKites(this);
     stepTrundlers(this);
 
     if (s.tick === secs(WIND.dryAt)) this.events.push({ e: 'dry' });

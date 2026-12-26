@@ -1,5 +1,6 @@
 :root { --wood: #33231a; --plank: #4b3421; --brass: #a57c3c; --ink: #eef0f8; --hot: #ff9440; --mine: #1f4f6c; --theirs: #7c2a1f; --night: #1b2444; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 17px/1.35 "Alegreya Sans", system-ui, sans-serif; user-select: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }

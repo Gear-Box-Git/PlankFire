@@ -4,7 +4,9 @@ import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
 
 export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
 
-export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine'];
+export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine', 'kite'];
+/** The key for each build: 4 to 9, then 0. */
+export const buildKey = (i: number) => String((i + 4) % 10);
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -59,7 +61,7 @@ export class Hud {
     }
     tray.append(el('div', 'gap'));
     BUILD_ORDER.forEach((type, i) =>
-      this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em>${i + 4}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
+      this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em>${buildKey(i)}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
     tray.append(el('div', 'gap'));
     this.tools = {
       axe: card({ kind: 'axe' }, 'Axe', `<em>X</em>${AXE}<span>Axe</span>`, 'card tool'),
@@ -128,6 +130,7 @@ export class Hud {
       b.classList.toggle('poor', p.timber < 1);
     });
     for (const [type, b] of this.builds) {
+      b.hidden = !!BUILDS[type].only && BUILDS[type].only !== p.company;
       b.classList.toggle('on', tool?.kind === 'build' && tool.type === type);
       b.classList.toggle('poor', p.timber < BUILDS[type].cost);
     }

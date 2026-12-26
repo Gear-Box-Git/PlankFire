@@ -4,6 +4,7 @@ import type { Build, Dir, SimEvent, Shot } from '../sim/state';
 import type { World } from '../sim/world';
 import { Effects } from './fx';
 import { islandModel } from './islands';
+import { KiteView } from './kites';
 import {
   boatModel, buildModel, cottageModel, DECK_Y, hallModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel,
 } from './models';
@@ -13,7 +14,7 @@ const YAW = Math.PI / 4;
 const PITCH = 0.6; // radians above the horizon
 /** Shot models, shared by every shot in flight. */
 const ball = (r: number, color: number) => ({ shape: new THREE.SphereGeometry(r, 7, 6), skin: new THREE.MeshBasicMaterial({ color }) });
-const BALLS = { small: ball(0.07, 0x14161c), big: ball(0.12, 0x14161c), pitch: ball(0.12, 0xffd91e) };
+const BALLS = { small: ball(0.07, 0x14161c), big: ball(0.12, 0x14161c), bomb: ball(0.13, 0x14161c), pitch: ball(0.12, 0xffd91e) };
 const HIGH = 0.9; // how high islands' grass sits against the bridge deck, for picking
 
 interface Shown { key: string; obj: THREE.Object3D }
@@ -28,6 +29,7 @@ export interface Ghost {
 export class BattleView {
   readonly gl: THREE.WebGLRenderer;
   readonly fx = new Effects();
+  private kites = new KiteView();
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   /** Where the camera looks, in tiles. */
   readonly look = new THREE.Vector2();
@@ -58,7 +60,7 @@ export class BattleView {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.BasicShadowMap;
     this.screen = new Screen(this.gl);
-    this.scene.add(new THREE.HemisphereLight(0xc6d2ff, 0x86654a, 1.75), this.sun, this.sun.target, this.fx.group, this.overlay);
+    this.scene.add(new THREE.HemisphereLight(0xc6d2ff, 0x86654a, 1.75), this.sun, this.sun.target, this.fx.group, this.kites.group, this.overlay);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0012;
@@ -83,6 +85,7 @@ export class BattleView {
     for (const g of this.shores) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     this.shores = [];
     this.fx.clear();
+    this.kites.clear();
     this.shake = 0;
     this.wrecks = []; this.halls = []; this.people = [];
     this.land = new THREE.Group();
@@ -188,13 +191,14 @@ export class BattleView {
         const len = Math.hypot(tx - fx, tz - fz) || 1, dx = (tx - fx) / len, dz = (tz - fz) / len;
         if (b) this.recoil.set(b.id, 1);
         if (e.shot.type === 'firepot') this.fx.muzzle(fx, 1, fz, 0, 0, 1.1);
-        else this.fx.muzzle(fx + dx * (e.shot.type === 'longtom' ? 1.05 : 0.75), 0.68, fz + dz * (e.shot.type === 'longtom' ? 1.05 : 0.75), dx, dz, e.shot.type === 'longtom' ? 1.5 : 0.8);
-        const kind = BALLS[e.shot.type === 'firepot' ? 'pitch' : e.shot.type === 'longtom' ? 'big' : 'small'];
+        else if (e.shot.type !== 'kite') this.fx.muzzle(fx + dx * (e.shot.type === 'longtom' ? 1.05 : 0.75), 0.68, fz + dz * (e.shot.type === 'longtom' ? 1.05 : 0.75), dx, dz, e.shot.type === 'longtom' ? 1.5 : 0.8);
+        const kind = BALLS[e.shot.type === 'firepot' ? 'pitch' : e.shot.type === 'longtom' ? 'big' : e.shot.type === 'kite' ? 'bomb' : 'small'];
         const ball = new THREE.Mesh(kind.shape, kind.skin);
         this.scene.add(ball);
         this.shots.set(e.shot.id, { obj: ball, shot: e.shot, dots: 0 });
-      } else if (e.e === 'hit') {
-        const big = e.type === 'swivel' ? 0.45 : e.type === 'longtom' ? 0.95 : 0.8;
+      } else if (e.e === 'snag' || e.e === 'cut') this.kites.handle(e, this.fx, x, z);
+      else if (e.e === 'hit') {
+        const big = e.type === 'swivel' ? 0.45 : e.type === 'longtom' ? 0.95 : e.type === 'kite' ? 0.7 : 0.8;
         this.fx.burst(x, 0.4, z, big);
         if (e.what === 'tile' || e.what === 'wall' || e.what === 'build') this.fx.splinters(x, 0.3, z, e.type === 'swivel' ? 2 : 7);
       } else if (e.e === 'destroyed') { this.fx.burst(x, 0.4, z, 1.3); this.fx.splinters(x, 0.4, z, 10); }
@@ -255,6 +259,7 @@ export class BattleView {
     this.drawBuilds(now, dt);
     this.drawWalkers(part, dt);
     this.drawShots(now);
+    this.kites.draw(this.w, dt);
     this.drawPlaces(dt);
     this.fx.end(dt);
 
@@ -345,7 +350,7 @@ export class BattleView {
       obj.position.y = y;
       obj.scale.setScalar(1 - left * 0.55);
       const turret = obj.getObjectByName('turret')!;
-      if (b.type === 'swivel' || b.type === 'firepot') {
+      if (b.type === 'swivel' || b.type === 'firepot' || b.type === 'kite') {
         const mid = (this.w.size - 1) / 2;
         const tx = b.aim >= 0 ? this.w.x(b.aim) : mid, tz = b.aim >= 0 ? this.w.z(b.aim) : mid;
         const want = Math.atan2(-(tz - this.w.z(b.cell)), tx - this.w.x(b.cell));
@@ -416,7 +421,7 @@ export class BattleView {
       if (k >= 1) { this.scene.remove(v.obj); this.shots.delete(id); continue; }
       const x = THREE.MathUtils.lerp(this.w.x(h.from), this.w.x(h.to), k), z = THREE.MathUtils.lerp(this.w.z(h.from), this.w.z(h.to), k);
       const lob = h.type === 'firepot';
-      const y = lob ? 1 - k * 0.7 + Math.sin(k * Math.PI) * 2.6 : 0.68 - k * 0.2;
+      const y = h.type === 'kite' ? 2.9 - k * k * 2.6 : h.string !== undefined ? 0.68 + k * (KiteView.stringHeight - 0.68) : lob ? 1 - k * 0.7 + Math.sin(k * Math.PI) * 2.6 : 0.68 - k * 0.2;
       v.obj.position.set(x, y, z);
       if (lob) {
         if (Math.floor(k * 22) > v.dots) { v.dots = Math.floor(k * 22); this.fx.trail(x, y, z); }

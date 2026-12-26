@@ -26,6 +26,7 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 |---|---|
 | `1` to `3` | pick a span |
 | `4` to `9` | Swivel, Long Tom, Firepot, Palisade, Pump, Magazine |
+| `0` | Kite post (Kitehands only) |
 | `R` | turn what you are placing |
 | `X`, `T` | Axe, Torch |
 | Right-click, `Esc` | put the tool away |
@@ -36,7 +37,7 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 
 ## What is here so far
 
-This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign, multiplayer and saved games are still to come.
+This is an early version: one battle against the computer, on a fresh map each time, with three companies and three strengths of rival. The campaign, multiplayer and saved games are still to come.
 
 ## Working on it
 
