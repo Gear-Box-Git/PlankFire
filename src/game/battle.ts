@@ -41,6 +41,8 @@ export class Battle {
   tool: Tool = null;
   paused = false;
   over = false;
+  /** The end screen has been shown. */
+  shown = false;
   speed = 1;
   private captains: Captain[];
   private lag = 0;
@@ -256,7 +258,7 @@ export class Battle {
     this.choose(null);
     const w = this.world, hall = w.state.map.halls[fell].cells[2];
     this.view.look.set(w.x(hall), w.z(hall));
-    setTimeout(() => { if (!this.off.signal.aborted) this.onEnd(won); }, 5000);
+    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
   }
 
   private advance(dt: number) {
