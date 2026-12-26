@@ -59,7 +59,7 @@ const briefing = (mission: Mission): Screen => (s, m) => {
   if (!mission.fixed) s.append(m.pick<Level>('How hard', LEVELS, level, v => { progress.flags.level = v; saveProgress(); }));
   const go = m.button('Begin', () => m.start(planFor(mission, level())), 'big');
   go.dataset.first = '';
-  s.append(go, m.row(m.backButton()));
+  s.append(m.row(m.backButton(), go));
 };
 
 function home(m: Menus) { m.home(); m.open(list); }

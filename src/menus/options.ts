@@ -6,11 +6,16 @@ import { heading, type Screen } from './menus';
 export const options: Screen = (s, m) => {
   const change = (f: () => void) => { f(); saveSettings(); applySettings(); };
   const onOff = [[true, 'On'], [false, 'Off']] as const;
+  const level = (name: string, key: 'volume' | 'music' | 'effects' | 'ambience') => {
+    const l = m.slider(name, settings[key], v => change(() => (settings[key] = v)));
+    if (key === 'volume' || key === 'effects') l.addEventListener('change', () => m.host.sound.click()); // to hear how loud it is now
+    return l;
+  };
   s.classList.add('broad', 'columns');
   s.append(
     heading('Settings'),
-    m.slider('Sound', settings.volume, v => change(() => (settings.volume = v))),
-    m.slider('Music', settings.music, v => change(() => (settings.music = v))),
+    level('Everything', 'volume'), level('Music', 'music'), level('Effects', 'effects'), level('Wind and fire', 'ambience'),
+    m.pick('Sound', onOff, () => !settings.mute, v => change(() => (settings.mute = !v))),
     m.pick('Pixels', [[1, 'Fine'], [2, 'Classic'], [3, 'Chunky']], () => settings.pixel, v => change(() => (settings.pixel = v))),
     m.pick('Size of text and buttons', [[0.85, 'Small'], [1, 'Usual'], [1.2, 'Large']], () => settings.size, v => change(() => (settings.size = v))),
   );

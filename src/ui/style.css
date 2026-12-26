@@ -1,5 +1,6 @@
 :root { --wood: #33231a; --plank: #4b3421; --brass: #a57c3c; --ink: #eef0f8; --hot: #ff9440; --mine: #1f4f6c; --theirs: #7c2a1f; --night: #1b2444; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 17px/1.35 "Alegreya Sans", system-ui, sans-serif; user-select: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; container-type: inline-size; } /* sizes follow the text size setting, which zooms this */
@@ -59,8 +60,8 @@ button:disabled { opacity: .45; cursor: default; }
 .sheet h3 { margin: 12px 0 2px; font-size: 17px; }
 kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(--brass); padding: 0 5px; background: var(--wood); }
 .version { font-size: 14px; opacity: .8; }
-@container (max-width: 1330px) { .halls { bottom: 118px; } .hall { width: 160px; } .hall b { max-width: 76px; } .tray { max-width: 98cqw; } .tip { bottom: 118px; max-width: 46cqw; } }
-@container (max-width: 900px) { .card { width: 60px; } .card.tool { width: 44px; } .card svg { width: 48px; } .tray { gap: 3px; } }
+@container (max-width: 1430px) { .halls { bottom: 118px; } .hall { width: 160px; } .hall b { max-width: 76px; } .tray { max-width: 98cqw; } .tip { bottom: 118px; max-width: 46cqw; } }
+@container (max-width: 1090px) { .card { width: 60px; } .card.tool { width: 44px; } .card svg { width: 48px; } .tray { gap: 3px; } }
 
 .sheet .big small { display: block; font-size: 15px; font-weight: 700; opacity: .85; }
 .saves { max-height: min(56vh, 460px); overflow: auto; margin: 10px 0 14px; padding: 4px; }
@@ -69,6 +70,7 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 
 .steady .hall.hit { animation: none; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-items: start; } .columns > h2, .columns > .row:last-child { grid-column: 1 / -1; } .columns > .row:last-child { margin-bottom: 0; }
+.sheet.columns label { grid-template-columns: 110px 1fr; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 26px; margin-bottom: 14px; }
 .sheet .keys label { grid-template-columns: 1fr 112px; margin: 0; } .keys button { padding: 3px 6px; }
 
@@ -91,6 +93,9 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 .said { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; margin: 12px 0; } .said svg { width: 64px; border: 2px solid var(--brass); display: block; } .said strong { display: block; font: 700 20px/1.1 Grenze, serif; }
 @container (max-width: 700px) { .missions { grid-template-columns: 1fr; } }
 
+/* On a short screen the sheet scrolls, but the way on and the way back stay in sight. */
+.sheet > .row:last-child { position: sticky; bottom: 0; background: var(--plank); margin: 8px 0 -14px; padding: 8px 0 14px; z-index: 1; }
+.sheet .row .big { flex: 1; width: auto; margin: 0; }
 .live .corner button:first-child { display: none; }
 .halt { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 800; }
 .sheet input.text { font: 700 19px "Alegreya Sans"; padding: 7px 10px; color: #2c1f14; background: #efe3c8; border: 2px solid var(--brass); }

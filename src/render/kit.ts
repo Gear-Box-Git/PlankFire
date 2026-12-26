@@ -14,7 +14,10 @@ lit.onBeforeCompile = sh => {
         return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),
                    mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb *= 0.66 + 0.4*gn(vGrain*3.1) + 0.3*gn(vGrain*11.);`);
+      float broad = gn(vGrain*2.7), fine = gn(vGrain*11.);
+      diffuseColor.rgb *= 0.6 + 0.42*broad + 0.36*fine;
+      diffuseColor.rgb *= mix(vec3(.93,.98,1.12), vec3(1.07,1.01,.88), broad); // cool in the hollows, warm where worn
+      diffuseColor.rgb *= 1. - .2*smoothstep(.6,.68,gn(vGrain*5.3+40.));       // weathered patches`);
 };
 export const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
 

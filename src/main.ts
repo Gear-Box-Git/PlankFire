@@ -10,6 +10,7 @@ import type { Feed } from './game/feed';
 import { dropAuto, type SavedBattle } from './game/saves';
 import { desktop } from './game/screen';
 import { settings, whenSettingsChange } from './game/settings';
+import { anyCompany } from './menus/companies';
 import { ended } from './menus/ended';
 import { Menus } from './menus/menus';
 import { MODES } from './menus/modes';
@@ -45,12 +46,14 @@ function start(plan: BattlePlan, saved?: SavedBattle, feed?: Feed) {
   battle.covered = () => menus?.isOpen ?? false;
   battle.onOver = won => { dropAuto(battle.id); if (!battle.plan.watch) modeOf(battle).finished?.(battle, won); };
   savedAt = battle.world.state.tick;
-  sound.playing = true;
   if (!plan.watch) ui.prepend(battle.hud.root);
 }
 
 /** Two computers fight behind the main menu. */
-const demo = () => start({ seed: newSeed(), watch: true, seats: [{ company: 'ironwrights', level: 'fierce' }, { company: 'tallow', level: 'fierce' }] });
+const demo = () => {
+  const company = anyCompany();
+  start({ seed: newSeed(), watch: true, seats: [{ company, level: 'fierce' }, { company: anyCompany(company), level: 'fierce' }] });
+};
 
 function over(won: boolean) {
   if (battle.plan.watch) { demo(); return; }
@@ -71,13 +74,12 @@ menus.open(title);
 
 function fit() { view.resize(window.innerWidth, window.innerHeight); }
 addEventListener('resize', fit);
-addEventListener('pointerdown', () => sound.wake());
 document.addEventListener('visibilitychange', () => { if (document.hidden && !modeOf(battle).live) pause(); });
 addEventListener('pagehide', () => autosave(menus));
 
 whenSettingsChange(() => {
-  sound.volume = settings.volume;
-  sound.music = settings.music;
+  for (const k of ['volume', 'music', 'effects', 'ambience'] as const) sound[k] = settings[k];
+  sound.mute = settings.mute;
   sound.levels();
   view.steady = !settings.shake;
   ui.classList.toggle('steady', !settings.shake);

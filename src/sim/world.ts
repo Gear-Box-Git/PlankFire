@@ -9,6 +9,7 @@ import type { Build, Command, GameMap, Limits, Piece, Player, SimEvent, State, T
 import { DX, DZ } from './state';
 import { stepFire, ignite } from './fire';
 import { stepGuns, destroyBuild } from './guns';
+import { stepKites } from './kites';
 import { stepTrundlers } from './trundlers';
 
 export interface Setup {
@@ -53,7 +54,7 @@ export class World {
     const state: State = {
       tick: 0, twist: { ...setup.twist }, rng, nextId: 1, map, players,
       tiles: new Array(n).fill(null), builds: new Array(n).fill(null), scrap: new Array(n).fill(0),
-      pieces: {}, trundlers: [], shots: [], winner: -1,
+      pieces: {}, trundlers: [], shots: [], kites: [], winner: -1,
     };
     const w = new World(state);
     for (const p of players) {
@@ -233,14 +234,17 @@ export class World {
   /** Why a build cannot go on a cell, or null if it can. */
   whyNotBuild(player: number, type: BuildType, cell: number): string | null {
     const s = this.state, team = this.team(player);
+    const only = BUILDS[type].only;
+    if (only && s.players[player].company !== only) return `Only ${COMPANIES[only].name.replace('The ', 'the ')} can build this`;
     if (!this.allowed(player, type)) return 'You have none of these here';
     if (s.players[player].timber < BUILDS[type].cost) return `Needs ${BUILDS[type].cost} timber`;
     return this.whyNotSite(team, type, cell);
   }
 
+  /** Can this player ever build one? A company may be the only one to have it, and a mission may take it away. */
   allowed(player: number, type: BuildType): boolean {
-    const only = this.state.players[player].limits.builds;
-    return !only || only.includes(type);
+    const p = this.state.players[player], company = BUILDS[type].only;
+    return (!company || company === p.company) && (!p.limits.builds || p.limits.builds.includes(type));
   }
 
   whyNotSite(team: number, type: BuildType, cell: number): string | null {
@@ -289,18 +293,19 @@ export class World {
         p.stats.laid++;
         const iron = type === 'iron';
         const id = s.nextId++;
+        const perTile = LAY.perTile * COMPANIES[p.company].layTime;
         const slots = iron ? COMPANIES[p.company].ironSlots : PIECES[type].slots;
         const lifts = type === 'draw' ? this.lifting(VARIANTS.draw[cmd.variant].cells, this.x(cell), this.z(cell)) : [];
         s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
         cells.forEach((c, i) => {
           s.tiles[c] = {
             iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank,
-            liveAt: s.tick + secs(LAY.perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
+            liveAt: s.tick + secs(perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
             lifts: lifts.includes(c),
           };
         });
         slot.piece = null;
-        slot.dealAt = s.tick + secs(LAY.perTile * cells.length);
+        slot.dealAt = s.tick + secs(perTile * cells.length);
         this.events.push({ e: 'lay', cells, owner: player, iron });
         return true;
       }
@@ -417,6 +422,7 @@ export class World {
 
     stepFire(this);
     stepGuns(this);
+    stepKites(this);
     stepTrundlers(this);
 
     if (s.tick === this.dryAt) this.events.push({ e: 'dry' });
@@ -468,7 +474,7 @@ export class World {
   /** A partner takes over the bridges, guns and timber of a fallen hall. */
   private bequeath(from: number, to: number) {
     const s = this.state;
-    for (const o of [...s.tiles, ...s.builds, ...Object.values(s.pieces)]) if (o && o.owner === from) o.owner = to;
+    for (const o of [...s.tiles, ...s.builds, ...Object.values(s.pieces), ...s.kites]) if (o && o.owner === from) o.owner = to;
     s.players[to].timber += s.players[from].timber;
     s.players[from].timber = 0;
   }

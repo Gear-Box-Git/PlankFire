@@ -145,14 +145,15 @@ const lobby: Screen = (s, m) => {
     seats.append(b);
   }
   right.append(seats, m.pick<CompanyId>('Your company', (Object.keys(COMPANIES) as CompanyId[]).map(c => [c, COMPANIES[c].name.replace(/^The | Company$/g, '')] as const), () => room.seats[seat]?.company ?? company, c => { company = c; me.setCompany(c); }, c => COMPANIES[c].blurb));
-  if (lead) {
-    const go = m.button('Start the battle', () => me.begin(newSeed()), 'big');
-    go.disabled = me.people < 2 || !me.gathered;
-    if (!go.disabled) go.dataset.first = '';
-    s.append(go);
-    if (go.disabled) s.append(line(me.people < 2 ? 'The battle can start when somebody has joined.' : 'The battle can start when everybody is back.'));
-  } else s.append(line(`${room.seats.find(q => q.peer === me.leader)?.name ?? 'The host'} starts the battle.`));
-  s.append(m.row(m.backButton('Leave')));
+  if (!lead) {
+    s.append(line(`${room.seats.find(q => q.peer === me.leader)?.name ?? 'The host'} starts the battle.`), m.row(m.backButton('Leave')));
+    return;
+  }
+  const go = m.button('Start the battle', () => me.begin(newSeed()), 'big');
+  go.disabled = me.people < 2 || !me.gathered;
+  if (go.disabled) s.append(line(me.people < 2 ? 'The battle can start when somebody has joined.' : 'The battle can start when everybody is back.'));
+  else go.dataset.first = '';
+  s.append(m.row(go, m.backButton('Leave')));
 };
 
 /** We have a code, and nobody has answered yet. */

@@ -3,7 +3,7 @@ import { missionById } from '../campaign/missions';
 import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, ECONOMY, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
+import { BUILDS, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
 import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, el, GIFT, Hud, type Tool } from '../ui/hud';
@@ -178,7 +178,7 @@ export class Battle {
       this.held.set(e.code, a);
       if (e.repeat) return;
       if (a.startsWith('span')) this.choose({ kind: 'piece', slot: Number(a[4]) - 1 });
-      else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type) this.choose({ kind: 'build', type }); }
+      else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type && this.world.allowed(this.me, type)) this.choose({ kind: 'build', type }); }
       else if (a === 'axe' || a === 'torch') this.choose({ kind: a });
       else if (a === 'turn') this.rotate(e.shiftKey ? -1 : 1);
       else if (a === 'speed') this.speed = this.speed === 1 ? 2 : 1;
@@ -294,7 +294,7 @@ export class Battle {
     const b = c >= 0 ? w.state.builds[c] : null;
     if (b) {
       const rule = BUILDS[b.type];
-      const supply = rule.gun && !b.supplied ? (b.ammo ? `<span class="bad">Cut off: ${b.ammo} shots left</span>` : '<span class="bad">Out of shot</span>') : '';
+      const supply = rule.gun && !b.supplied ? (b.ammo ? `<span class="bad">Cut off: ${b.ammo} shots left</span>` : '<span class="bad">Out of shot</span>') : w.state.kites.some(k => k.post === b.id && k.phase === 'sewing') ? '<span class="bad">Sewing a new kite.</span>' : '';
       return `<b>${escapeHtml(this.sides[b.owner].whose)} ${rule.name}</b>${Math.ceil((b.hp / rule.hp) * 100)}% strength. ${supply || `Beaten by ${rule.beatenBy}.`}`;
     }
     const i = c >= 0 ? w.state.map.islands[w.state.map.ground[c]] : undefined;
@@ -356,6 +356,9 @@ export class Battle {
         if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
         if (e.e === 'cutoff' && e.owner === this.me && alive) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
+        if (e.e === 'launch' && w.hostile(e.owner, this.me)) this.once('kites', 90, () => { this.hud.say('Rival kites! Swivels under the string can cut it'); this.sound.alarm(); });
+        if (e.e === 'cut' && e.owner === this.me && e.by >= 0) this.once('string', 6, () => this.hud.say(`A kite is lost. The next takes ${KITE.sew} seconds to sew`));
+        if (e.e === 'cut' && e.by === this.me) this.once('string2', 6, () => this.hud.say('You cut a kite string', true));
         if (e.e === 'cutoff' && w.hostile(e.owner, this.me)) this.once('cut2', 12, () => this.hud.say('Rival guns are cut off', true));
         if (e.e === 'ignite' && e.owner === this.me && alive) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
