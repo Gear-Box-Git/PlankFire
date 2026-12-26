@@ -21,7 +21,7 @@ export interface SavedBattle {
 export interface Save { key: string; version: number; name: string; auto: boolean; at: number; battle: SavedBattle }
 
 /** Raise this when an old saved battle would no longer play properly. New fields in `State` are noticed without it. */
-const VERSION = 2;
+const VERSION = 3;
 const PRE = 'plankfire.save.';
 export const LIMITS = { auto: 3, kept: 20 };
 
