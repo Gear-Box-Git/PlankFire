@@ -54,7 +54,7 @@ export const ACT1: Mission[] = [
       },
       {
         id: 'burn', text: 'Burn the toll house', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
-        lesson: 'Bring a gun within reach of the big red roof. A Swivel must be 4 tiles away or less. A Long Tom hits six times as hard from up to 12, but only straight ahead: {turn} turns it.',
+        lesson: 'Bring a gun within reach of the big red roof. A Swivel must be 4 tiles away or less. A Long Tom hits twelve times as hard from up to 12, but only straight ahead: {turn} turns it.',
         point: s => ({ cell: s.w.state.map.halls[RIVAL].cells[1] }),
       },
     ],
@@ -239,7 +239,7 @@ export const ACT1: Mission[] = [
     goals: [
       {
         id: 'burn', text: 'Burn the rival hall with one bridge', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
-        lesson: 'Each span starts from your newest one, or from any side of an island it touches. If the end is cut off, you go on from what still stands. Guns on islands are not part of the bridge, so plant as many as you like.',
+        lesson: 'Each span starts from your newest one, or from any side of an island it touches. If the end is cut off, you go on from what still stands. Guns on islands are not part of the bridge, and each island has room for four.',
       },
     ],
     beats: [{ id: 'ford', when: s => s.reached(3), say: [{ who: 'pim', text: 'Halfway house. This is the place for a few guns and a Pump, before we go on.' }] }],

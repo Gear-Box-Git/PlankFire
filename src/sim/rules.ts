@@ -35,15 +35,15 @@ export const BUILDS: Record<BuildType, BuildRule> = {
   longtom: {
     name: 'Long Tom', cost: 5, hp: 70, time: 4,
     blurb: 'Heavy gun. Fires down one straight line, up to 12 tiles.', beatenBy: 'anything off to the side',
-    gun: { min: 0, range: 12, damage: 28, reload: 4.5, hall: 1.2, flight: 18, line: true },
+    gun: { min: 0, range: 12, damage: 28, reload: 4.5, hall: 2.4, flight: 18, line: true },
   },
   firepot: {
     name: 'Firepot', cost: 4, hp: 40, time: 4,
     blurb: 'Lobs burning pitch over walls and sets planks alight.', beatenBy: 'pumps, iron, or getting closer than 3 tiles',
-    gun: { min: 3, range: 9, damage: 10, reload: 9, hall: 1, flight: 5, lob: true },
+    gun: { min: 3, range: 9, damage: 10, reload: 9, hall: 3, flight: 5, lob: true },
   },
   palisade: {
-    name: 'Palisade', cost: 1, hp: 90, time: 1,
+    name: 'Palisade', cost: 1, hp: 75, time: 1,
     blurb: 'Stops flat shots from the front.', beatenBy: 'fire and lobbed shots',
   },
   pump: {
@@ -66,23 +66,24 @@ export interface CompanyRule {
   name: string; leader: string; blurb: string; color: number;
   ironWeight: number; ironSlots: number; pitchBurn: number;
   layTime: number; // share of the usual time to lay a span
+  plank: number; // and of the usual strength of a wooden plank
 }
 
 export const COMPANIES: Record<CompanyId, CompanyRule> = {
   ironwrights: {
     name: 'The Ironwrights', leader: 'Dame Ottoline Grist', color: 0x1f63a8,
     blurb: 'Slow and hard to shift. Dealt iron twice as often, and theirs holds two guns.',
-    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1,
+    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1, plank: 1,
   },
   tallow: {
     name: 'The Tallow Company', leader: 'Big Tam Carrow', color: 0xb5281c,
     blurb: 'They would burn their own bridge to win. Their pitch keeps burning, even on iron.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1,
+    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1, plank: 1,
   },
   kitehands: {
     name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
-    blurb: 'Light and quick. Their spans go down faster, and their kites drop bombs behind the line until a string is cut.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9,
+    blurb: 'Light and quick. Their spans go down faster but are thinner, and their kites drop bombs behind the line until a string is cut.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9, plank: 0.7,
   },
 };
 
@@ -94,7 +95,7 @@ export const LAY = {
 };
 
 /** `flat` is the share of a flat shot's damage that planks take: guns are for guns, fire is for bridges. */
-export const TILE = { plank: 40, iron: 140, flat: 0.4 };
+export const TILE = { plank: 40, iron: 140, flat: 0.6 };
 
 export const FIRE = {
   spread: 3, // a burning plank lights its neighbours this often
@@ -112,7 +113,7 @@ export const KITE = {
   fall: 0.6, // seconds for a bomb to reach the ground
   splash: 1.1, // trundlers this close to a bomb are knocked down
   stun: 4, // seconds before they get up
-  rearm: 6, // seconds at the post between flights
+  rearm: 8, // seconds at the post between flights
   string: 3, // Swivel hits that cut it
   sew: 20, // seconds to make a new kite after that
   look: 0.5, // it thinks again about its target this often
@@ -124,9 +125,14 @@ export const BLAST = { damage: 70, radius: 1.5, ignite: 2.3, hall: 8 };
 
 export const SUPPLY = { reserve: 10, magazineRange: 4 };
 
+export const LAND = { guns: 4 }; // guns one side can stand on an island that is not its home
+
 export const ECONOMY = {
   start: 12,
   trickle: 4, // seconds for each timber the hall gives by itself, so nobody is ever stuck
+  idle: 0.6, // the same, as a share, while no trundler has work to go to: they pull down sheds instead
+  plight: 0.4, // and when the hall is nearly gone: a town in danger gives all it has
+  wary: 1, // trundlers keep off ways that rival Swivels cover
   load: 2,
   loadTime: 3,
   speed: 1.5,
@@ -140,8 +146,9 @@ export const ECONOMY = {
 
 export const HALL = {
   hp: 100,
-  dewUntil: 4 * 60, // the roofs are damp until then,
-  dew: 0.5, // and take this share of any harm
+  dewUntil: 7 * 60, // the roofs are damp until then,
+  dew: 0.35, // and take this share of any harm
+  dry: 2.5, // and this much once the dry wind blows
 };
 
 export const WIND = {
