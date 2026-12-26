@@ -1,0 +1,29 @@
+name: Online play
+# Two real game windows meet and play each other: once over a relay on the build machine, once over the public ones.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '17 5 * * 1' }]
+  pull_request:
+    paths: ['src/net/**', 'src/menus/online.ts', 'src/game/battle.ts', 'tools/twoplay.mjs', 'package-lock.json', '.github/workflows/online.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  meet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { through: ['', '--public'] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npx vite build
+      - run: node tools/twoplay.mjs ${{ matrix.through }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'pictures${{ matrix.through }}', path: playtest-out/ }
