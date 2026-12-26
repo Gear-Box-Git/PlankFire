@@ -21,8 +21,15 @@ The design page sets the rules, the feel and the look. This file records what it
 | What do guns aim at? | Swivel: guns, then works, the hall, trundlers, walls, planks. Long Tom: the first thing standing on its line, or else planks. Firepot: the best target in reach, magazines first. | Predictable. |
 | Wreckage | Half the cost, rounded up, left on the tile. If the tile falls, it is lost. Trundlers cross rival planks to get it. | Burning denies salvage; shooting does not. |
 | Trundlers | Two to a wreck, up to 9, replaced free every 5 seconds. One with no way home for 10 seconds gives up and is replaced. | Losing them costs time, not the match. |
-| Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If both fall together, whoever hauled more timber wins, or else a coin toss. |
-| Damp roofs | Halls take half damage for the first 4 minutes. | A rush can hurt, but rarely ends a match before it starts. | Every match ends. |
+| Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If all fall together, whoever hauled more timber wins, or else a coin toss. | Every match ends. |
+| Maps | Homes in opposite corners, or in all four. Islands are scattered in one half or quarter and mirrored. Four kinds, picked at random or by hand: Scattered isles, The great wreck, Shoals, Deep sky. | Same map kind, new islands each time. |
+| A wreck of 100 timber or more | Has a bigger hulk, and each side works it with four trundlers. | Two could never strip it in time. |
+| Partners | Share bridges, supply, building ground and drawbridges, and can give each other timber. Each keeps their own purse, hand and trundlers. Only the owner can cut, burn or pull down their things. Partners start in neighbouring corners. | Shared enough to matter, without letting one spoil the other's work. |
+| When a partner's hall falls | The survivor takes over their bridges, guns and timber. | The side is weaker, but not broken at a stroke. |
+| When a side's last hall falls and the war goes on | The town cuts its bridges loose, its guns on land become wreckage, and its home island is open to everyone. | Clears the sky, and gives the others something to race for. |
+| Knocked out of a four-way war | The battle ends for you there. | Watching computers finish is dull. |
+| Colours | Each company flies its own. A second player of the same company gets a spare. In 2 against 2 one side wears blue and teal, the other red and yellow. | Friend and foe must be told apart at a glance. |
+| Damp roofs | Halls take half damage for the first 4 minutes. | A rush can hurt, but rarely ends a match before it starts. |
 
 ## The campaign
 

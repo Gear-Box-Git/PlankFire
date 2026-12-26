@@ -52,3 +52,6 @@ A mission is a `Mission` in `src/campaign/act*.ts`: a map, seats, goals, beats a
 - **Beats** make things happen, through `Stage`. A beat keeps nothing in variables: what it must remember goes in `stage.memory`, which is saved with the battle.
 - **A seat with no level** does nothing by itself. Puzzle missions use that.
 - `npx vite-node tools/mission.ts <id> steady 5` prints the map and lets a computer play the mission five times. `node tools/campaignplay.mjs`, after a build, plays the lessons with a real mouse and takes a picture of every mission.
+`BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival. `plan.style` picks a kind of scattered map. `src/game/lineup.ts` has the usual seat plans, and `src/game/livery.ts` decides who wears which colour: models take a `Livery`, not a company.
+
+Maps come from `buildMap(plan, rng)`. `mirror: 'turn'` makes two sides, `'cross'` four corners, and `'none'` leaves every island where the plan puts it, with `home` giving the player's number.
