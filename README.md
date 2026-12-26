@@ -34,9 +34,11 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 | `Space`, `F`, `H` | pause, speed, go home |
 | `F11` | full screen |
 
+Every key but the arrows, `Space` and `Esc` can be changed under Settings.
+
 ## What is here so far
 
-This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign, multiplayer and saved games are still to come.
+This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign and multiplayer are still to come. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
 
 ## Working on it
 
