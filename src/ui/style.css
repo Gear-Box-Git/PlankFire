@@ -46,9 +46,10 @@ button:disabled { opacity: .45; cursor: default; }
 .cover { position: absolute; inset: 0; display: grid; place-items: center; background: #101733a8; pointer-events: auto; overflow: auto; }
 .cover.title { place-items: center start; padding-left: 7vw; background: linear-gradient(90deg, #131b38f0, #131b3890 45%, #131b3800 75%); }
 .sheet { width: min(560px, 92vw); background: var(--plank); border: 3px solid var(--brass); padding: 26px 30px; }
-.title .sheet { width: 430px; }
+.title .sheet { width: 430px; } .sheet.broad { width: min(760px, 94vw); } .sheet.narrow { width: 340px; }
+.sheet .wide { display: block; width: 100%; margin-bottom: 8px; } .sheet .wide:last-child { margin-bottom: 0; }
 .sheet h1 { font-size: 64px; } .sheet h2 { font-size: 36px; margin-bottom: 10px; } .sheet p { margin: 8px 0 14px; }
-.sheet .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; } .sheet .big { width: 100%; font-size: 21px; padding: 12px; background: var(--rust, #7c2a1f); }
+.sheet .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; } .sheet .big { width: 100%; margin-bottom: 10px; font-size: 21px; padding: 12px; background: var(--rust, #7c2a1f); }
 .sheet .big:hover { background: #9c3a2a; } .sheet .row button.on { background: #1f6f94; border-color: #fff; }
 .sheet label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; font-weight: 700; margin: 6px 0; } .sheet input { width: 100%; accent-color: var(--hot); }
 .sheet table { border-collapse: collapse; width: 100%; margin: 10px 0; } .sheet td, .sheet th { border-top: 2px solid var(--brass); padding: 5px 8px 5px 0; text-align: left; vertical-align: top; }
