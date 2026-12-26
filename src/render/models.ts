@@ -119,7 +119,7 @@ function walls(k: Kit, w: number, h: number, d: number, x: number, z: number) {
 }
 
 /** Company paint after years of weather: a little lighter and greyer than new. */
-const roofPaint = (team: number) => new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.12).multiplyScalar(1.1).getHex();
+const roofPaint = (team: number) => new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.05).multiplyScalar(1.15).getHex();
 
 /** The Great Hall fills 2 x 3 tiles, long side along z, with a cottage at each end of the yard. */
 export function hallModel(company: Livery, ruined = false): THREE.Group {

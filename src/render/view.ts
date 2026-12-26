@@ -506,9 +506,11 @@ export class BattleView {
         const t = h.fell - 0.6 - i * 0.5;
         b.visible = t > 0;
         if (t <= 0) return;
-        const spread = (i - 2) * 2.7, go = 5.2 + (i % 2) * 1.5 + Math.min(t, 40) * 0.5;
-        b.position.set(h.ruin.position.x + (ox * go + spread) * 0.75, -0.1 + Math.sin(this.clock * 1.6 + i) * 0.09, h.ruin.position.z + (oz * go - spread * ox * oz) * 0.75);
-        b.rotation.set(0, Math.atan2(ox, oz) + (i - 2) * 0.12, Math.sin(this.clock + i) * 0.06);
+        // Each boat picks its own way out, so they scatter rather than sail in line.
+        const way = Math.atan2(oz, ox) + (i - 2) * 0.36 + Math.sin(i * 5.1) * 0.08;
+        const gone = 5 + ((i * 7) % 5) * 0.55 + Math.min(t, 40) * 0.5;
+        b.position.set(h.ruin.position.x + Math.cos(way) * gone, -0.1 + Math.sin(this.clock * 1.6 + i) * 0.09, h.ruin.position.z + Math.sin(way) * gone);
+        b.rotation.set(0, Math.PI / 2 - way + Math.sin(i * 2.7) * 0.4, Math.sin(this.clock + i) * 0.06);
       });
     });
   }
