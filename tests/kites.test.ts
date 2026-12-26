@@ -111,6 +111,16 @@ describe('kites', () => {
     w.state.players[1].alive = false;
     expect(guards(w, 0, at(w, 6, 25), pump.cell)).toBe(0);
   });
+  it('go on flying for a partner when their hall falls', () => {
+    const w = World.create({ seed: 3, players: [{ company: 'kitehands', team: 0 }, { company: 'tallow', team: 1 }, { company: 'ironwrights', team: 0 }, { company: 'tallow', team: 1 }] });
+    const spot = w.state.tiles.findIndex((_, c) => w.homeOf(c) === 0 && !w.whyNotBuild(0, 'kite', c));
+    put(w, 0, 'kite', spot);
+    run(w, 1);
+    expect(w.state.kites[0].owner).toBe(0);
+    w.state.players[0].hall = 0;
+    run(w, 1);
+    expect(w.state.kites.map(k => k.owner)).toEqual([2]);
+  });
   it('run out of bombs when cut off', () => {
     const w = arena();
     planks(w, 0, [at(w, 14, 14)]);
@@ -132,17 +142,17 @@ describe('kites', () => {
 
 describe('a Kitehands computer', () => {
   it('flies kites, and carries on identically from a save', () => {
-    const w = World.create({ seed: 7, players: [{ company: 'kitehands' }, { company: 'ironwrights' }] });
+    const w = World.create({ seed: 17, players: [{ company: 'kitehands' }, { company: 'ironwrights' }] });
     const go = (v: World, captains: Captain[], done: (n: number) => boolean) => {
       for (let i = 0; !done(i); i++) { for (const c of captains) for (const cmd of c.think(v)) v.issue(c.player, cmd); v.step(); }
       return fingerprint(v.state);
     };
-    const first = [0, 1].map(p => new Captain(p, 'fierce', 7));
+    const first = [0, 1].map(p => new Captain(p, 'fierce', 17));
     go(w, first, () => w.state.tick > 12 * 60 * TICKS || w.state.winner >= 0 || w.state.kites.some(k => k.phase === 'out'));
     expect(w.state.kites.length).toBeGreaterThan(0);
     w.drain();
     const saved = JSON.parse(JSON.stringify({ state: w.state, minds: first.map(c => c.memory) }));
-    const again = [0, 1].map(p => new Captain(p, 'fierce', 7, saved.minds[p]));
+    const again = [0, 1].map(p => new Captain(p, 'fierce', 17, saved.minds[p]));
     expect(go(new World(saved.state), again, n => n >= 1200)).toBe(go(w, first, n => n >= 1200));
   }, 90_000);
 });

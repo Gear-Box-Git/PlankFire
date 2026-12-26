@@ -51,6 +51,7 @@ export class Captain {
   think(w: World): Command[] {
     const s = w.state, me = s.players[this.player];
     if (s.tick < this.memory.wake || !me.alive || s.winner >= 0) return [];
+    void w.supply; // brings each gun's `supplied` up to date before it is read, as loading a save would
     this.memory.wake = s.tick + secs(this.temper.think * (0.8 + 0.4 * next(this.memory.rng)));
     const drill = this.temper.fireDrill ? this.fireDrill(w) : null;
     if (drill) return [drill];
@@ -242,9 +243,9 @@ export class Captain {
 
         // Firepot
         let burnable = 0, prize = 0;
-        for (let k = 0; k < s.tiles.length; k++) {
-          const d = w.dist(k, c);
-          if (d <= 3 || d > 9.5) continue;
+        for (let kz = Math.max(0, z - 9); kz <= Math.min(w.size - 1, z + 9); kz++) for (let kx = Math.max(0, x - 9); kx <= Math.min(w.size - 1, x + 9); kx++) {
+          const k = kz * w.size + kx, d2 = (kx - x) ** 2 + (kz - z) ** 2;
+          if (d2 <= 9 || d2 > 9.5 * 9.5) continue;
           const t = s.tiles[k];
           if (t && !t.iron && w.hostile(t.owner, this.player)) burnable++;
           const f = s.builds[k];
@@ -283,23 +284,28 @@ export class Captain {
 
   /** Cost of reaching each cell from the goal over open sky, going round enemy guns. */
   private field(w: World, goals: number[], danger: Float32Array): Float32Array {
-    const s = w.state, n = s.tiles.length, team = w.team(this.player);
-    const dist = new Float32Array(n).fill(FAR);
+    const s = w.state, n = s.tiles.length, size = w.size, team = w.team(this.player);
+    const cost = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const t = s.tiles[k], land = s.map.ground[k] >= 0, shut = land ? w.closedTo(k) : -1;
+      cost[k] = (t && w.hostile(t.owner, this.player)) || (shut >= 0 && shut !== team) ? FAR : land || t ? 0.15 : 1 + danger[k];
+    }
+    // Cells to look at again, in rounds; `waiting` keeps one from being listed twice.
+    const dist = new Float32Array(n).fill(FAR), waiting = new Uint8Array(n);
     let open: number[] = [];
     for (const g of goals) { dist[g] = 0; open.push(g); }
     while (open.length) {
       const after: number[] = [];
-      for (const c of open)
+      for (const c of open) {
+        waiting[c] = 0;
+        const x = c % size, from = dist[c];
         for (let d = 0; d < 4; d++) {
-          const k = w.near(c, d);
-          if (k < 0) continue;
-          const t = s.tiles[k];
-          if (t && w.hostile(t.owner, this.player)) continue;
-          const home = w.homeOf(k);
-          if (home >= 0 && w.team(home) !== team) continue;
-          const step = s.map.ground[k] >= 0 || t ? 0.15 : 1 + danger[k];
-          if (dist[c] + step < dist[k] - 1e-4) { dist[k] = dist[c] + step; after.push(k); }
+          const k = d === 0 ? (x + 1 < size ? c + 1 : -1) : d === 1 ? c + size : d === 2 ? (x > 0 ? c - 1 : -1) : c - size;
+          if (k < 0 || k >= n || cost[k] >= FAR || from + cost[k] >= dist[k] - 1e-4) continue;
+          dist[k] = from + cost[k];
+          if (!waiting[k]) { waiting[k] = 1; after.push(k); }
         }
+      }
       open = after;
     }
     return dist;
@@ -325,9 +331,13 @@ export class Captain {
     const laying = Object.values(s.pieces).some(p => p.owner === this.player && s.tiles[p.cells.at(-1)!]?.liveAt! > s.tick);
     if (laying && me.timber < 12) return null;
 
-    const reached = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.supply[team][i.wreck.cell]);
+    const reached = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[this.player][i.wreck.cell]);
     const richness = reached.reduce((sum, i) => sum + i.wreck!.timber, 0);
-    const unreached = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && !w.supply[team][i.wreck.cell]);
+    const net: number[] = [];
+    for (let c = 0; c < s.tiles.length; c++) if (w.supply[team][c]) net.push(c);
+    // The nearest few are enough to choose from: a four-cornered map has twenty.
+    const unreached = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && !w.supply[team][i.wreck.cell])
+      .map(i => ({ i, d: Math.min(...net.map(c => w.dist(c, i.wreck!.cell))) })).sort((a, b) => a.d - b.d).slice(0, 6).map(o => o.i);
     const danger = this.dangerMap(w);
 
     const plans: { goals: number[]; weight: number }[] = [];
@@ -345,8 +355,6 @@ export class Captain {
     }
 
     let best: { cmd: Command; score: number } | null = null;
-    const net: number[] = [];
-    for (let c = 0; c < s.tiles.length; c++) if (w.supply[team][c]) net.push(c);
     const frontier = [...new Set(net.flatMap(c => [0, 1, 2, 3].map(d => w.near(c, d))))]
       .filter(c => c >= 0 && s.map.ground[c] < 0 && !s.tiles[c]);
     const options: { slot: number; variant: number; cell: number; cells: number[] }[] = [];

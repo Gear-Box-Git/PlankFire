@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Livery } from '../game/livery';
 import { KITE, TICKS } from '../sim/rules';
 import type { Kite, SimEvent } from '../sim/state';
 import type { World } from '../sim/world';
@@ -9,7 +10,7 @@ const HIGH = 3.1, MOORED = 2.2, REEL = 0.75;
 const LINKS = 14;
 const twine = new THREE.LineBasicMaterial({ color: 0xf3ead2 });
 
-interface Flown { obj: THREE.Object3D; line: THREE.Line; x: number; y: number; z: number; yaw: number }
+interface Flown { dress: Livery; obj: THREE.Object3D; line: THREE.Line; x: number; y: number; z: number; yaw: number }
 interface Loose { obj: THREE.Object3D; line: THREE.Line; age: number; spin: number }
 
 /** Kites, their strings, and the ones that got away. */
@@ -44,13 +45,13 @@ export class KiteView {
     }
   }
 
-  draw(w: World, dt: number) {
+  draw(w: World, dress: Livery[], dt: number) {
     this.clock += dt;
     const seen = new Set<number>();
     for (const k of w.state.kites) {
       if (k.phase === 'sewing') continue;
       seen.add(k.id);
-      this.fly(w, k, dt);
+      this.fly(w, k, dress[k.owner], dt);
     }
     for (const [id, f] of this.flown) if (!seen.has(id)) { this.drop(f); this.flown.delete(id); }
     this.loose = this.loose.filter(f => {
@@ -69,7 +70,7 @@ export class KiteView {
     });
   }
 
-  private fly(w: World, k: Kite, dt: number) {
+  private fly(w: World, k: Kite, dress: Livery, dt: number) {
     const hx = w.x(k.cell), hz = w.z(k.cell);
     const away = Math.min(1, Math.hypot(k.x - hx, k.z - hz) / 3);
     // At its post a kite rides downwind, up and to the right on screen; over a target it is right overhead.
@@ -78,12 +79,13 @@ export class KiteView {
     const resting = k.phase === 'home' && k.timer > 0 ? k.timer / TICKS / KITE.rearm : 0;
     const y = MOORED + (HIGH - MOORED) * away + bob - Math.sin(resting * Math.PI) * 0.8; // hauled down to be loaded
     let f = this.flown.get(k.id);
+    if (f && f.dress !== dress) { this.drop(f); f = undefined; } // a partner has inherited it
     if (!f) {
-      const obj = kiteModel(w.state.players[k.owner].company);
+      const obj = kiteModel(dress);
       const line = new THREE.Line(new THREE.BufferGeometry(), twine);
       line.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINKS * 3), 3));
       line.frustumCulled = false;
-      f = { obj, line, x: hx, y: 1, z: hz, yaw: Math.PI / 4 };
+      f = { dress, obj, line, x: hx, y: 1, z: hz, yaw: Math.PI / 4 };
       this.flown.set(k.id, f);
       this.group.add(obj, line);
     }
