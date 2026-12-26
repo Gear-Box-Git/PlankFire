@@ -369,6 +369,7 @@ export class Battle {
     const w = this.world;
     if (this.sides.every((s, i) => i === this.me || (s.side === 'foe') === w.hostile(i, this.me))) return;
     sides(w, this.me, this.plan.seats.map(s => s.name)).forEach((s, i) => Object.assign(this.sides[i], { ...s, livery: this.sides[i].livery }));
+    this.hud.group();
   }
 
   frame(dt: number) {

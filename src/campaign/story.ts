@@ -34,8 +34,15 @@ export class Story {
   /** After each tick of the World, with what happened in it. */
   step(events: SimEvent[]) {
     const { mission: m, stage: s, memory, w } = this, now = w.state.tick;
-    if (w.state.winner >= 0) return;
     s.events = events;
+    if (w.state.winner >= 0) {
+      // The last hall fell in this very tick, so what that finished still has to be ticked off.
+      if (w.state.winner === w.team(s.me)) {
+        for (const g of m.goals) if (!this.met(g) && g.done(s)) memory.goals[g.id] = now;
+        m.ending?.(s);
+      }
+      return;
+    }
     for (const b of m.beats ?? []) {
       const last = memory.beats[b.id];
       if (last !== undefined && (!b.every || now - last < b.every * TICKS)) continue;
@@ -50,9 +57,11 @@ export class Story {
       else if (m.inOrder) break;
     }
     const fail = m.fails?.find(f => f.when(s));
-    if (m.goals.every(this.met)) w.end(w.team(s.me));
-    else if (fail) {
-      memory.lost = fail.why;
+    // With no hall left on our side there is nobody to wait for, even if the others have nobody to fight.
+    const gone = !w.state.players.some(p => p.alive && !w.hostile(p.id, s.me));
+    if (m.goals.every(this.met)) { m.ending?.(s); w.end(w.team(s.me)); }
+    else if (fail || gone) {
+      if (fail) memory.lost = fail.why;
       w.end(w.state.players.find(p => w.hostile(p.id, s.me))!.team);
     }
     if (this.line) {

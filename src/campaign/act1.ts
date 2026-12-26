@@ -1,20 +1,6 @@
-import { clock, HOME, NEVER, PINCH, RIVAL } from './common';
+import { clock, HOME, NEVER, PINCH, RIVAL, shore } from './common';
 import { isles } from './isles';
 import type { Mission } from './mission';
-import type { Stage } from './stage';
-
-/** Open sky just off an island, nearest to a place: somewhere to point at for the first span. */
-function shore(s: Stage, from: number, x: number, z: number): number {
-  const { w } = s, to = s.cell(x, z);
-  let best = -1, near = Infinity;
-  for (let c = 0; c < w.state.tiles.length; c++) {
-    if (w.state.map.ground[c] >= 0 || w.state.tiles[c]) continue;
-    if (![0, 1, 2, 3].some(d => { const n = w.near(c, d); return n >= 0 && w.supply[w.team(s.me)][n] && (from < 0 || w.state.map.ground[n] === from || w.state.map.ground[n] < 0); })) continue;
-    const d = w.dist(c, to);
-    if (d < near) { near = d; best = c; }
-  }
-  return best;
-}
 
 /** Missions 1 to 6: Pim works for the Ironwrights, who are losing. The first three teach the game. */
 export const ACT1: Mission[] = [

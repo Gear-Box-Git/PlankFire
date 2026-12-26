@@ -13,7 +13,9 @@ const LEVELS = (gentle: number, steady: number, fierce: number): Record<Level, n
 /** "The Middle Wrecks": the island to hold, for how long, and how often lightning strikes. */
 const MIDDLE = 2, HOLD = 150, BOLT = 8;
 /** "The Flagship": timber needed to make her fly again. */
-const REFIT = 150;
+const REFIT = LEVELS(160, 160, 150);
+const need = (s: Stage) => s.memory.n.refit;
+const alone = (s: Stage) => [RIVAL, THIRD, FOURTH].every(id => !s.player(id).alive);
 
 const hall = (s: Stage, id: number) => `${Math.ceil(s.player(id).hall)} left`;
 
@@ -24,6 +26,14 @@ function holder(s: Stage): number {
   if (mine === theirs) return -1;
   const who = mine ? s.me : RIVAL;
   return s.reached(MIDDLE, who) ? who : -1;
+}
+
+/** Why the clock runs, or does not. */
+function standing(s: Stage): string {
+  if (holder(s) === s.me) return ', yours';
+  const guns = (id: number) => s.builds(id, 'gun').some(b => s.w.state.map.ground[b.cell] === MIDDLE);
+  if (guns(s.me)) return guns(RIVAL) ? ', stopped by a rival gun' : ', stopped: your bridge is cut';
+  return guns(RIVAL) ? ', theirs' : ', nobody there';
 }
 
 /** Missions 16 to 18: all three companies have had their turn, and Pim works for nobody. */
@@ -46,7 +56,7 @@ export const ACT4: Mission[] = [
     seats: level => [
       { company: 'kitehands', team: 0, timber: 16, color: GREEN },
       { company: 'tallow', team: 1, level, name: 'Tam', wake: 15, limits: { trickle: PINCH[level] } },
-      { company: 'ironwrights', team: 0, level: 'steady', name: 'Ottoline' },
+      { company: 'ironwrights', team: 0, level: level === 'fierce' ? 'fierce' : 'steady', name: 'Ottoline' },
       { company: 'kitehands', team: 1, level, name: 'Hob', wake: 25, limits: { trickle: PINCH[level] } },
     ],
     goals: [
@@ -57,7 +67,7 @@ export const ACT4: Mission[] = [
       { id: 'kites', text: 'Burn the Kitehands\' hall', count: s => hall(s, FOURTH), done: s => !s.player(FOURTH).alive },
     ],
     beats: [
-      { id: 'joined', when: s => s.linked(THIRD), say: [{ who: 'grist', text: 'Our bridges meet. Your guns are my guns. Kindly do not scratch them.' }] },
+      { id: 'joined', when: s => s.player(THIRD).alive && s.linked(THIRD), say: [{ who: 'grist', text: 'Our bridges meet. Your guns are my guns. Kindly do not scratch them.' }] },
       { id: 'alone', when: s => !s.player(THIRD).alive, say: [{ who: 'grist', text: 'My hall is gone. The guns are yours, Underhay. Use them loudly.' }] },
     ],
   },
@@ -86,8 +96,8 @@ export const ACT4: Mission[] = [
     rules: { storm: true },
     goals: [
       {
-        id: 'hold', text: 'Hold the middle wreck', count: s => clock(HOLD - (s.memory.n.mine ?? 0)), done: s => (s.memory.n.mine ?? 0) >= HOLD,
-        lesson: 'You hold it while you have a gun on the island, a bridge to it, and no rival gun is there. The clock keeps what you have won. Iron spans never burn.',
+        id: 'hold', text: 'Hold the middle wreck', count: s => `${clock(HOLD - (s.memory.n.mine ?? 0))}${standing(s)}`, done: s => (s.memory.n.mine ?? 0) >= HOLD,
+        lesson: 'You hold it while you have a gun on the island, a bridge to it, and no rival gun is there. A cut bridge or a rival gun stops the clock, but never turns it back. Lightning only burns wood: swap a piece until you draw iron.',
         point: s => (holder(s) === s.me ? null : { cell: s.cell(18, 20) }),
       },
       { id: 'deny', text: 'Do not let the Kitehands hold it as long', count: s => clock(HOLD - (s.memory.n.theirs ?? 0)), done: s => (s.memory.n.mine ?? 0) >= HOLD },
@@ -111,7 +121,7 @@ export const ACT4: Mission[] = [
           if (planks.length) s.strike(planks[Math.floor(next(s.w.state.rng) * planks.length)]);
         },
       },
-      { id: 'hold', when: s => holder(s) === s.me, say: [{ who: 'pim', text: 'It is ours. Now keep it. Guns facing north-east, and a Pump behind them.' }] },
+      { id: 'hold', when: s => holder(s) === s.me, say: [{ who: 'pim', text: 'It is ours. Now keep it. Guns on the right-hand shore, and a Pump by the bridge.' }] },
       { id: 'lose', when: s => holder(s) === RIVAL, say: [{ who: 'featherstone', text: 'We are on it! Pim, look, we are on the middle wreck!' }] },
       { id: 'most', when: s => (s.memory.n.mine ?? 0) >= HOLD * 0.66, say: [{ who: 'pim', text: 'A little longer. Something is moving under the planks.' }] },
     ],
@@ -120,7 +130,7 @@ export const ACT4: Mission[] = [
     id: 'the-flagship', name: 'The Flagship', hirer: null,
     twist: 'You have found the great flagship whole. All three companies come for her at once.',
     brief: [
-      { who: 'pim', text: 'Not a scratch on her. A hundred and fifty timber for new wings, and she would fly.' },
+      { who: 'pim', text: 'Not a scratch on her. A mountain of timber for new wings, and she would fly.' },
       { who: 'grist', text: 'Underhay. That is my flagship.' },
       { who: 'carrow', text: 'Yours! She is mine! I shall burn her before you have her!' },
       { who: 'featherstone', text: 'I think, actually, that if you look at the paperwork...' },
@@ -140,23 +150,23 @@ export const ACT4: Mission[] = [
       { x: 7, z: 35, r: 2.2, timber: 50 }, { x: 36, z: 35, r: 2.2, timber: 50 }, { x: 21, z: 3, r: 2, timber: 40 }, { x: 4, z: 17, r: 1.8, timber: 30 }, { x: 38, z: 19, r: 1.8, timber: 30 },
     ], 31),
     seats: level => [
-      { company: 'kitehands', team: 0, timber: LEVELS(36, 30, 26)[level], hall: 150, color: GREEN },
-      { company: 'ironwrights', team: 1, level, name: 'Ottoline', wake: LEVELS(40, 20, 0)[level], hall: 80, limits: { trickle: PINCH[level] } },
-      { company: 'tallow', team: 1, level, name: 'Tam', wake: LEVELS(120, 80, 45)[level], hall: 80, limits: { trickle: PINCH[level] } },
-      { company: 'kitehands', team: 1, level, name: 'Hob', wake: LEVELS(200, 140, 90)[level], hall: 80, limits: { trickle: PINCH[level] } },
+      { company: 'kitehands', team: 0, timber: LEVELS(44, 34, 40)[level], hall: LEVELS(240, 190, 220)[level], color: GREEN },
+      { company: 'ironwrights', team: 1, level, name: 'Ottoline', wake: LEVELS(40, 20, 20)[level], hall: 80, limits: { trickle: LEVELS(12, 7, 6)[level] } },
+      { company: 'tallow', team: 1, level, name: 'Tam', wake: LEVELS(110, 70, 70)[level], hall: 80, limits: { trickle: LEVELS(12, 7, 6)[level] } },
+      { company: 'kitehands', team: 1, level, name: 'Hob', wake: LEVELS(180, 120, 120)[level], hall: 80, limits: { trickle: LEVELS(12, 7, 6)[level] } },
     ],
-    setup(s) { s.berth(21, 25); },
+    setup(s, level) { s.berth(21, 25); s.memory.n.refit = REFIT[level]; },
+    ending(s) { s.wings(2); },
     goals: [
       {
-        id: 'refit', text: 'Bring timber for her wings', count: s => `${Math.min(REFIT, s.my.stats.hauled)} of ${REFIT}`, done: s => s.my.stats.hauled >= REFIT,
-        lesson: 'Three wrecks lie close by. You need not beat all three companies, only last until she flies. Every hall you burn makes it quieter.',
+        id: 'refit', text: 'Bring timber for her wings', count: s => `${Math.min(need(s), s.my.stats.hauled)} of ${need(s)}`, done: s => s.my.stats.hauled >= need(s) || alone(s),
+        lesson: 'Three wrecks lie close by. You need not beat all three companies, only last until she flies. If you burn a hall, the others take over its guns, but there is one builder fewer.',
       },
     ],
     beats: [
       { id: 'iron', when: s => s.time > 30, say: [{ who: 'grist', text: 'Forward, slowly, and do not chip the paint.' }] },
-      { id: 'half', when: s => s.my.stats.hauled >= REFIT / 2, run: s => s.wings(1), say: [{ who: 'pim', text: 'One wing done. She is humming.' }, { who: 'carrow', text: 'She is humming! Faster, you lot, she is humming!' }] },
-      { id: 'whole', when: s => s.my.stats.hauled >= REFIT, run: s => s.wings(2) },
-      { id: 'most', when: s => s.my.stats.hauled >= REFIT * 0.85, say: [{ who: 'pim', text: 'Nearly there. Never mind the bridges now, only the timber!' }] },
+      { id: 'half', when: s => s.my.stats.hauled >= need(s) / 2, run: s => s.wings(1), say: [{ who: 'pim', text: 'One wing done. She is humming.' }, { who: 'carrow', text: 'She is humming! Faster, you lot, she is humming!' }] },
+      { id: 'most', when: s => s.my.stats.hauled >= need(s) * 0.85, say: [{ who: 'pim', text: 'Nearly there. Never mind the bridges now, only the timber!' }] },
     ],
   },
 ];

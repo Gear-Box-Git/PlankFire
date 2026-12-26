@@ -204,14 +204,18 @@ describe('the last two acts', () => {
   it('a kite from the bare island blows up the Magazine', () => {
     const { w, story, s, run } = quiet('strings');
     s.bridge(0, [[8, 26], [9, 26], [9, 20]]);
+    s.plant(0, 'kite', 6, 24);
+    run(5);
+    expect(story.current?.id).toBe('post'); // from home it reaches nothing, so it does not count
     s.plant(0, 'kite', 9, 20);
-    run(60);
-    expect(story.memory.goals.store).toBeDefined();
+    let cut = 0;
+    for (let i = 0; i < 90 && story.memory.goals.store === undefined; i++) { run(1); if (w.state.kites.some(k => k.phase === 'sewing')) cut++; }
+    expect([story.memory.goals.store !== undefined, cut]).toEqual([true, 0]);
     expect(w.state.players[0].hall).toBe(100);
   });
   it('the race is lost if they get there first', () => {
     const { w, story, run } = quiet('the-long-haul');
-    w.state.players[1].stats.hauled = 100;
+    w.state.players[1].stats.hauled = 120;
     run(1);
     expect([w.state.winner === 0, story.memory.lost]).toEqual([false, 'The Tallow Company got there first.']);
   });
@@ -226,6 +230,18 @@ describe('the last two acts', () => {
     w.hurtHall(1, 999);
     run(1);
     expect([w.state.winner, w.state.players[2].alive]).toEqual([0, true]);
+  });
+  it('Turncoat is lost with your own hall, before she turns or after', () => {
+    const { w, run } = quiet('turncoat');
+    w.hurtHall(0, 999);
+    run(1);
+    expect([w.state.winner, w.state.players[2].alive]).toEqual([1, true]);
+  });
+  it('burning every hall ticks the goals and gives the flagship her wings', () => {
+    const { w, story, run } = quiet('the-flagship');
+    for (const p of [1, 2, 3]) w.hurtHall(p, 999);
+    run(1);
+    expect([w.state.winner, w.state.map.ship?.wings, story.memory.goals.refit !== undefined]).toEqual([0, 2, true]);
   });
   it('the middle is held with a gun and a bridge, and not while a rival gun is there', () => {
     const { w, story, s, run } = quiet('the-middle-wrecks');
@@ -254,10 +270,10 @@ describe('the last two acts', () => {
   it('the flagship gains her wings and wins the campaign', () => {
     const { w, run } = quiet('the-flagship');
     expect(w.state.map.ship?.wings).toBe(0);
-    w.state.players[0].stats.hauled = 80;
+    w.state.players[0].stats.hauled = 90;
     run(0.1);
     expect(w.state.map.ship?.wings).toBe(1);
-    w.state.players[0].stats.hauled = 150;
+    w.state.players[0].stats.hauled = 160;
     run(0.1);
     expect([w.state.map.ship?.wings, w.state.winner]).toEqual([2, 0]);
   });

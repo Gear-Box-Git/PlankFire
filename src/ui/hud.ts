@@ -37,6 +37,8 @@ export class Hud {
   private timber = el('div', 'panel timber', '<b>0</b><span>timber<small></small></span>');
   private clock = el('div', 'panel clock', '<b></b><span></span>');
   private halls: HTMLButtonElement[];
+  private ours = el('div', 'halls ours');
+  private others = el('div', 'halls others');
   private gives = new Map<number, HTMLButtonElement>();
   private tip = el('div', 'panel tip');
   private news = el('div', 'news');
@@ -50,7 +52,7 @@ export class Hud {
 
   constructor(w: World, private sides: Side[], private named: boolean[], act: HudActions) {
     // Our side stacks up from the bottom left with you at the foot, and everyone else from the bottom right.
-    const ours = el('div', 'halls ours'), others = el('div', 'halls others');
+    const { ours, others } = this;
     this.halls = w.state.players.map(p => {
       const b = el('button', 'panel hall');
       b.style.background = panelColor(sides[p.id].livery);
@@ -58,7 +60,7 @@ export class Hud {
       b.onclick = () => { act.visit(p.id); b.blur(); };
       return b;
     });
-    sides.forEach((s, i) => { if (s.side === 'me') ours.prepend(this.halls[i]); else (s.side === 'ally' ? ours : others).append(this.halls[i]); });
+    this.group();
     sides.forEach((s, i) => {
       if (s.side !== 'ally') return;
       const b = el('button', 'give', `Give ${GIFT} timber`);
@@ -109,6 +111,11 @@ export class Hud {
     if (this.shown.get(e) === html) return;
     this.shown.set(e, html);
     e.innerHTML = html;
+  }
+
+  /** Put every hall's panel on the side it is on. Called again if somebody changes sides. */
+  group() {
+    this.sides.forEach((s, i) => { if (s.side === 'me') this.ours.prepend(this.halls[i]); else (s.side === 'ally' ? this.ours : this.others).append(this.halls[i]); });
   }
 
   say(text: string, good = false) {
