@@ -5,7 +5,7 @@ import {
   BUILDS, COMPANIES, ECONOMY, HALL, LAY, PIECES, SUPPLY, TILE, WIND, secs,
   type BuildType, type CompanyId, type PieceType,
 } from './rules';
-import type { Build, Command, GameMap, Player, SimEvent, State, Tile } from './state';
+import type { Build, Command, GameMap, Limits, Piece, Player, SimEvent, State, Tile, Twist } from './state';
 import { DX, DZ } from './state';
 import { stepFire, ignite } from './fire';
 import { stepGuns, destroyBuild } from './guns';
@@ -13,7 +13,9 @@ import { stepTrundlers } from './trundlers';
 
 export interface Setup {
   seed: number;
-  players: { company: CompanyId; team?: number }[];
+  /** Timber and hall strength are the usual ones unless given. */
+  players: { company: CompanyId; team?: number; timber?: number; hall?: number; limits?: Limits }[];
+  twist?: Twist;
   map?: GameMap;
 }
 
@@ -37,20 +39,20 @@ export class World {
     const map = setup.map ?? scatterMap(rng);
     const n = map.size * map.size;
     const players: Player[] = setup.players.map((p, id) => ({
-      id, team: p.team ?? id, company: p.company, timber: ECONOMY.start, hall: HALL.hp, alive: true,
+      id, team: p.team ?? id, company: p.company, timber: p.timber ?? ECONOMY.start, hall: p.hall ?? HALL.hp, full: p.hall ?? HALL.hp, alive: true,
       hand: Array.from({ length: LAY.handSize }, () => ({ piece: null, dealAt: 0 })),
-      spawnAt: 0,
+      spawnAt: 0, limits: structuredClone(p.limits ?? {}), camps: [],
       stats: { laid: 0, built: 0, hauled: 0, lost: 0, burnt: 0 },
     }));
     const state: State = {
-      tick: 0, rng, nextId: 1, map, players,
+      tick: 0, twist: { ...setup.twist }, rng, nextId: 1, map, players,
       tiles: new Array(n).fill(null), builds: new Array(n).fill(null), scrap: new Array(n).fill(0),
       pieces: {}, trundlers: [], shots: [], winner: -1,
     };
     const w = new World(state);
     for (const p of players) {
       for (const slot of p.hand) slot.piece = w.deal(p);
-      p.hand[0].piece = 'straight'; // nobody opens with nothing but corners
+      if (p.limits.pieces?.straight !== 0) p.hand[0].piece = 'straight'; // nobody opens with nothing but corners
     }
     return w;
   }
@@ -79,7 +81,9 @@ export class World {
 
   team = (player: number) => this.state.players[player].team;
   hostile = (a: number, b: number) => this.team(a) !== this.team(b);
-  get dry() { return this.state.tick >= secs(WIND.dryAt); }
+  get dryAt() { return secs(this.state.twist.dryAt ?? WIND.dryAt); }
+  get emberAt() { return secs(this.state.twist.emberAt ?? WIND.emberAt); }
+  get dry() { return this.state.tick >= this.dryAt; }
 
   /** A finished tile that is down flat, or null. */
   tile(cell: number): Tile | null {
@@ -121,7 +125,7 @@ export class World {
     for (const p of this.state.players) {
       if (!p.alive) continue;
       const seen = this.reachable[p.team];
-      const queue = this.state.map.halls[p.id].cells.filter(c => !seen[c]);
+      const queue = [...this.state.map.halls[p.id].cells, ...p.camps].filter(c => !seen[c]);
       for (const c of queue) seen[c] = 1;
       for (let i = 0; i < queue.length; i++)
         for (let d = 0; d < 4; d++) {
@@ -172,14 +176,30 @@ export class World {
     }
     // A drawbridge that could never lift is no drawbridge.
     if (type === 'draw' && !this.lifting(v.cells, ax, az).some(c => cells.includes(c))) return null;
+    const tip = this.state.players[player].limits.chain ? this.tip(player) : null;
     for (let d = 0; d < 4; d++) {
       const n = this.near(anchor, d);
-      if (n < 0 || !this.supply[team][n]) continue;
+      if (n < 0 || !this.supply[team][n] || (tip && !tip.has(n))) continue;
       const t = tiles[n];
       if (t && t.fire >= 0) continue;
       return cells;
     }
     return null;
+  }
+
+  /** Where a player who may only have one bridge can go on from, or null if none of it stands. */
+  private tip(player: number): Set<number> | null {
+    const { pieces, tiles, map } = this.state;
+    const newest = Object.values(pieces).reduce<Piece | null>((a, p) => (p.owner === player && p.id > (a?.id ?? -1) ? p : a), null);
+    if (!newest) return null;
+    const out = new Set(newest.cells.filter(c => tiles[c]?.piece === newest.id));
+    const islands = new Set<number>();
+    for (const c of out) for (let d = 0; d < 4; d++) {
+      const n = this.near(c, d);
+      if (n >= 0 && map.ground[n] >= 0 && this.homeOf(n) < 0) islands.add(map.ground[n]);
+    }
+    map.ground.forEach((i, c) => { if (islands.has(i)) out.add(c); });
+    return out;
   }
 
   /** The cells of a drawbridge that lift: always its middle, whatever parts of it rest on something. */
@@ -189,8 +209,14 @@ export class World {
   /** Why a build cannot go on a cell, or null if it can. */
   whyNotBuild(player: number, type: BuildType, cell: number): string | null {
     const s = this.state, team = this.team(player);
+    if (!this.allowed(player, type)) return 'You have none of these here';
     if (s.players[player].timber < BUILDS[type].cost) return `Needs ${BUILDS[type].cost} timber`;
     return this.whyNotSite(team, type, cell);
+  }
+
+  allowed(player: number, type: BuildType): boolean {
+    const only = this.state.players[player].limits.builds;
+    return !only || only.includes(type);
   }
 
   whyNotSite(team: number, type: BuildType, cell: number): string | null {
@@ -311,7 +337,9 @@ export class World {
   private deal(p: Player, not?: PieceType): PieceType {
     const weights = {} as Record<PieceType, number>;
     for (const k of Object.keys(PIECES) as PieceType[])
-      weights[k] = k === not ? 0 : PIECES[k].weight * (k === 'iron' ? COMPANIES[p.company].ironWeight : 1);
+      weights[k] = PIECES[k].weight * (k === 'iron' ? COMPANIES[p.company].ironWeight : 1) * (p.limits.pieces?.[k] ?? 1);
+    // Unless it is the only piece they are ever dealt.
+    if (not && Object.entries(weights).some(([k, v]) => k !== not && v > 0)) weights[not] = 0;
     return weighted(this.state.rng, weights);
   }
 
@@ -330,7 +358,7 @@ export class World {
   }
 
   /** Morning dew: thatch and tar are slow to catch in the opening minutes. */
-  get dew() { return this.state.tick < secs(HALL.dewUntil); }
+  get dew() { return this.state.tick < secs(this.state.twist.dewUntil ?? HALL.dewUntil); }
 
   hurtHall(player: number, amount: number) {
     const p = this.state.players[player];
@@ -347,7 +375,8 @@ export class World {
     s.tick++;
     for (const p of s.players) {
       if (!p.alive) continue;
-      if (s.tick % secs(ECONOMY.trickle) === 0) p.timber++;
+      const trickle = secs(p.limits.trickle ?? ECONOMY.trickle);
+      if (trickle && s.tick % trickle === 0) p.timber++;
       for (const h of p.hand) if (!h.piece && s.tick >= h.dealAt) h.piece = this.deal(p);
     }
     for (const t of s.tiles) if (t && t.liveAt === s.tick) this.stale = true;
@@ -358,8 +387,8 @@ export class World {
     stepGuns(this);
     stepTrundlers(this);
 
-    if (s.tick === secs(WIND.dryAt)) this.events.push({ e: 'dry' });
-    if (s.tick > secs(WIND.emberAt) && s.tick % secs(WIND.emberEvery) === 0)
+    if (s.tick === this.dryAt) this.events.push({ e: 'dry' });
+    if (s.tick > this.emberAt && s.tick % secs(WIND.emberEvery) === 0)
       for (const p of s.players) if (p.alive) this.hurtHall(p.id, 1);
     this.checkHalls();
   }
@@ -388,6 +417,13 @@ export class World {
       s.winner = [...teams][0];
       this.events.push({ e: 'over', winner: s.winner });
     }
+  }
+
+  /** Stop the match here, won by a team. For missions with a goal other than burning a hall. */
+  end(team: number) {
+    if (this.state.winner >= 0) return;
+    this.state.winner = team;
+    this.events.push({ e: 'over', winner: team });
   }
 
   /** Take the events since the last call. */

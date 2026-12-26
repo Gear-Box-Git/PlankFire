@@ -67,7 +67,7 @@ function spawn(w: World, p: Player) {
   const want = Math.min(ECONOMY.maxTrundlers, 1 + wrecksInReach(w, p.team).length * ECONOMY.perWreck);
   if (mine >= want) return;
   p.spawnAt = s.tick + secs(ECONOMY.spawnEvery);
-  const door = s.map.halls[p.id].door;
+  const door = p.camps.at(-1) ?? s.map.halls[p.id].door;
   s.trundlers.push({ id: s.nextId++, owner: p.id, cell: door, next: -1, step: 0, path: [], load: 0, timer: 0, lost: 0, job: null });
 }
 
@@ -122,7 +122,7 @@ function move(w: World, t: Trundler) {
   }
 
   if (t.load) {
-    const home = s.map.halls[t.owner].cells;
+    const home = [...s.map.halls[t.owner].cells, ...s.players[t.owner].camps];
     if (home.includes(t.cell)) {
       s.players[t.owner].timber += t.load;
       s.players[t.owner].stats.hauled += t.load;

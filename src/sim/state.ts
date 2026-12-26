@@ -80,21 +80,36 @@ export interface Shot {
 
 export interface HandSlot { piece: PieceType | null; dealAt: number }
 
+/** What is different for one player in this match. Missions use it; everyone else plays by the usual rules. */
+export interface Limits {
+  pieces?: Partial<Record<PieceType, number>>; // times the usual chance of being dealt each piece; 0 is never
+  builds?: BuildType[]; // the only things they may build
+  trickle?: number; // seconds for each timber the hall gives by itself; 0 is none at all
+  chain?: boolean; // every span must start from the newest one, or from an island it touches
+}
+
+/** Rules that are different for everyone in this match, in place of the numbers in rules.ts. Times are in seconds. */
+export interface Twist { dryAt?: number; emberAt?: number; dewUntil?: number; scrap?: number }
+
 export interface Player {
   id: number;
   team: number;
   company: CompanyId;
   timber: number;
   hall: number;
+  full: number; // the hall's strength at the start
   alive: boolean;
   hand: HandSlot[];
   spawnAt: number;
+  limits: Limits;
+  camps: number[]; // cells on islands that serve as well as the hall for supply and for timber
   stats: { laid: number; built: number; hauled: number; lost: number; burnt: number };
 }
 
 /** The whole match. Plain data only: it is saved, hashed and compared as JSON. */
 export interface State {
   tick: number;
+  twist: Twist;
   rng: RngState;
   nextId: number;
   map: GameMap;

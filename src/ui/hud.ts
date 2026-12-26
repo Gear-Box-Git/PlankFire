@@ -1,4 +1,4 @@
-import { BUILDS, COMPANIES, PIECES, TICKS, WIND, type BuildType } from '../sim/rules';
+import { BUILDS, COMPANIES, PIECES, TICKS, type BuildType } from '../sim/rules';
 import type { World } from '../sim/world';
 import { escapeHtml, type Side } from '../game/sides';
 import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
@@ -121,15 +121,15 @@ export class Hud {
     this.set(this.timber.querySelector('b')!, String(p.timber));
     this.set(this.timber.querySelector('small')!, coming ? `<br>${coming} load${coming > 1 ? 's' : ''} coming` : '');
     const secs = Math.floor(s.tick / TICKS), min = secs / 60;
-    const phase = secs >= WIND.emberAt ? 'Embers on the halls' : w.dry ? 'Dry wind' : min < 3 ? 'Reach' : min < 7 ? 'Dig in' : 'Push';
+    const phase = s.tick >= w.emberAt ? 'Embers on the halls' : w.dry ? 'Dry wind' : min < 3 ? 'Reach' : min < 7 ? 'Dig in' : 'Push';
     this.set(this.clock.querySelector('b')!, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
     this.set(this.clock.querySelector('span')!, paused ? 'Paused' : phase);
     this.clock.classList.toggle('dry', w.dry);
     for (const q of s.players) {
       const { side, label } = this.sides[q.id];
-      const mood = q.hall <= 0 ? 'Burnt to the ground' : q.hall < 25 ? 'The hall is burning' : q.hall < 80 ? 'A cottage is burning' : COMPANIES[q.company].name;
+      const mood = q.hall <= 0 ? 'Burnt to the ground' : q.hall < q.full * 0.25 ? 'The hall is burning' : q.hall < q.full * 0.8 ? 'A cottage is burning' : COMPANIES[q.company].name;
       const title = side === 'me' ? 'Your hall' : label === 'Rival' || label === 'Ally' ? `${label} hall` : escapeHtml(label);
-      this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${q.hall}%"></i></div>`);
+      this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${(q.hall / q.full) * 100}%"></i></div>`);
       this.halls[q.id].classList.toggle('gone', !q.alive);
     }
     this.pieces.forEach((b, i) => {
@@ -142,6 +142,7 @@ export class Hud {
     for (const [type, b] of this.builds) {
       b.classList.toggle('on', tool?.kind === 'build' && tool.type === type);
       b.classList.toggle('poor', p.timber < BUILDS[type].cost);
+      b.hidden = !w.allowed(me, type);
     }
     this.tools.axe.classList.toggle('on', tool?.kind === 'axe');
     this.tools.torch.classList.toggle('on', tool?.kind === 'torch');
