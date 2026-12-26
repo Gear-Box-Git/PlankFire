@@ -6,7 +6,10 @@ import type { Command, Dir, GameMap } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
+import { actionFor, kbd, type Action } from './keys';
 import { Coach } from './coach';
+import type { SavedBattle } from './saves';
+import { settings } from './settings';
 import { escapeHtml, sides, type Side } from './sides';
 
 /** One side of a battle. With a `level` the computer plays it; without one, a person does. */
@@ -34,13 +37,22 @@ export interface BattlePlan {
   watch?: boolean;
 }
 
+/** Not `crypto.randomUUID`: that is missing on plain http, which people use at home. */
+export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
 /** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
 export class Battle {
+  /** Names this battle across saving and loading. */
+  readonly id: string;
   readonly world: World;
   readonly hud: Hud;
   tool: Tool = null;
   paused = false;
   over = false;
+  /** A menu lies over the battle, so keys are not for us. */
+  covered = () => false;
+  /** Called the moment the battle is decided, some seconds before the end screen. */
+  onOver: ((won: boolean) => void) | null = null;
   /** The end screen has been shown. */
   shown = false;
   speed = 1;
@@ -52,9 +64,12 @@ export class Battle {
   private ways = new Map<string, number>();
   private choices: Fit[] = [];
   private fit: Fit | null = null;
-  private keys = new Set<string>();
+  /** Actions whose key is held down. */
+  private keys = new Set<Action>();
   private drag: { x: number; y: number; moved: number } | null = null;
   private pointer = { x: 0, y: 0, inside: false };
+  private onPage = false;
+  private held = new Map<string, Action>();
   private coach: Coach | null;
   readonly sides: Side[];
   private warned = new Map<string, number>();
@@ -62,12 +77,14 @@ export class Battle {
   /** The player at this screen. */
   readonly me: number;
 
-  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void) {
+  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void, saved?: SavedBattle) {
+    this.id = saved?.id ?? newId();
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
-    this.world = World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
+    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
     view.setWorld(this.world);
-    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed)] : []));
+    let mind = 0;
+    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, {
       visit: p => this.visit(p),
@@ -76,10 +93,19 @@ export class Battle {
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
-    this.coach = plan.coach && !plan.watch ? new Coach(this.hud.coach) : null;
+    this.coach = plan.coach && !plan.watch && !settings.taught ? new Coach(this.hud.coach) : null;
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
+    if (saved) { view.look.set(...saved.look); view.zoom = saved.zoom; this.speed = saved.speed; }
     this.listen(onPause);
+  }
+
+  /** This battle as plain data, to go on with later. */
+  save(): SavedBattle {
+    return structuredClone({
+      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory),
+      look: [this.view.look.x, this.view.look.y] as [number, number], zoom: this.view.zoom, speed: this.speed,
+    });
   }
 
   /** Look at somebody's hall, a little toward the middle of the map. */
@@ -109,27 +135,28 @@ export class Battle {
     const on = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, target: EventTarget = window, passive = true) =>
       target.addEventListener(t, f as EventListener, { signal: this.off.signal, passive });
     on('keydown', e => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over) return;
-      const k = e.key.toLowerCase();
-      if (k === 'escape') { if (this.tool) this.choose(null); else onPause(); return; }
-      if ((k === 'p' || k === ' ') && !e.repeat) { onPause(); return; }
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over || this.covered()) return;
+      if (e.key === 'Escape') { if (e.repeat) return; if (this.tool) this.choose(null); else onPause(); return; }
+      const a = actionFor(e);
+      if (!a) return;
+      e.preventDefault();
+      if (a === 'pause') { if (!e.repeat) onPause(); return; }
       if (this.paused) return;
-      this.keys.add(k);
+      this.keys.add(a);
+      this.held.set(e.code, a);
       if (e.repeat) return;
-      if (k >= '1' && k <= '3') this.choose({ kind: 'piece', slot: Number(k) - 1 });
-      else if (k.length === 1 && '4567890'.includes(k)) {
-        const type = BUILD_ORDER['4567890'.indexOf(k)], only = BUILDS[type].only;
-        if (!only || only === this.world.state.players[this.me].company) this.choose({ kind: 'build', type });
-      }
-      else if (k === 'x') this.choose({ kind: 'axe' });
-      else if (k === 't') this.choose({ kind: 'torch' });
-      else if (k === 'r') this.rotate(e.shiftKey ? -1 : 1);
-      else if (k === 'f') this.speed = this.speed === 1 ? 2 : 1;
-      else if (k === 'home' || k === 'h') this.visit(this.me);
-    });
-    on('keyup', e => this.keys.delete(e.key.toLowerCase()));
-    on('blur', () => { this.keys.clear(); this.drag = null; });
+      if (a.startsWith('span')) this.choose({ kind: 'piece', slot: Number(a[4]) - 1 });
+      else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type && this.mayBuild(type)) this.choose({ kind: 'build', type }); }
+      else if (a === 'axe' || a === 'torch') this.choose({ kind: a });
+      else if (a === 'turn') this.rotate(e.shiftKey ? -1 : 1);
+      else if (a === 'speed') this.speed = this.speed === 1 ? 2 : 1;
+      else if (a === 'home') this.visit(this.me);
+    }, window, false);
+    on('keyup', e => { const a = this.held.get(e.code); if (a) this.keys.delete(a); }); // by place: Shift may have changed the letter since
+    on('mouseout', e => { if (!e.relatedTarget) this.onPage = false; });
+    on('blur', () => { this.onPage = false; this.keys.clear(); this.drag = null; });
     on('pointermove', e => {
+      this.onPage = true;
       this.pointer = { x: e.clientX, y: e.clientY, inside: e.target === this.canvas };
       if (!this.drag) return;
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
@@ -153,6 +180,9 @@ export class Battle {
   }
 
   private perPixel = () => 17 / this.view.zoom / this.canvas.clientHeight;
+
+  /** Some builds belong to one company. */
+  private mayBuild(type: BuildType) { const only = BUILDS[type].only; return !only || only === this.world.state.players[this.me].company; }
 
   private rotate(by: number) {
     if (this.tool?.kind === 'build') this.dir = (((this.dir ?? guessDir(this.world, this.me, this.tool.type, Math.max(0, this.hover))) + by + 4) % 4) as Dir;
@@ -224,11 +254,11 @@ export class Battle {
     const w = this.world, t = this.hud.hovered ?? this.tool, c = this.hover;
     if (t?.kind === 'piece') {
       const p = w.state.players[this.me].hand[t.slot].piece;
-      return p ? `<b>${PIECES[p].name}</b>${PIECES[p].blurb} Costs 1 timber. <kbd>R</kbd> turns it.` : null;
+      return p ? `<b>${PIECES[p].name}</b>${PIECES[p].blurb} Costs 1 timber. ${kbd('turn')} turns it.` : null;
     }
     if (t?.kind === 'build') {
       const b = BUILDS[t.type], why = !this.hud.hovered && c >= 0 ? w.whyNotBuild(this.me, t.type, c) : null;
-      return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ' <kbd>R</kbd> turns it.' : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
+      return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ` ${kbd('turn')} turns it.` : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
     }
     if (t?.kind === 'axe') return '<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get half its timber back as wreckage.';
     if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
@@ -258,6 +288,7 @@ export class Battle {
   private finish(won: boolean, fell: number) {
     if (this.over) return;
     this.over = true;
+    this.onOver?.(won);
     this.choose(null);
     const w = this.world, hall = w.state.map.halls[fell].cells[2];
     this.view.look.set(w.x(hall), w.z(hall));
@@ -306,8 +337,9 @@ export class Battle {
 
   frame(dt: number) {
     if (!this.paused) this.advance(dt);
-    const k = dt * 16 / this.view.zoom, has = (...n: string[]) => n.some(q => this.keys.has(q));
-    const right = (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0), down = (has('s', 'arrowdown') ? 1 : 0) - (has('w', 'arrowup') ? 1 : 0);
+    const k = dt * 16 * settings.scroll / this.view.zoom, on = (a: Action, edge: boolean) => (this.keys.has(a) || edge ? 1 : 0);
+    const { x, y } = this.pointer, edge = settings.edge && this.onPage && !this.drag && !this.plan.watch && !this.covered();
+    const right = on('right', edge && x >= innerWidth - 3) - on('left', edge && x <= 2), down = on('down', edge && y >= innerHeight - 3) - on('up', edge && y <= 2);
     if (!this.paused && (right || down)) this.view.pan(right * k, down * k);
     this.aim();
     this.canvas.style.cursor = this.drag && this.drag.moved > 5 ? 'grabbing' : this.tool ? 'crosshair' : 'default';

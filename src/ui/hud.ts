@@ -1,3 +1,4 @@
+import { keyText, label, type Action } from '../game/keys';
 import { BUILDS, COMPANIES, PIECES, TICKS, WIND, type BuildType } from '../sim/rules';
 import type { World } from '../sim/world';
 import { escapeHtml, type Side } from '../game/sides';
@@ -6,8 +7,6 @@ import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
 export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
 
 export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine', 'kite'];
-/** The key for each build: 4 to 9, then 0. */
-export const buildKey = (i: number) => String((i + 4) % 10);
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -73,15 +72,15 @@ export class Hud {
     }
     tray.append(el('div', 'gap'));
     BUILD_ORDER.forEach((type, i) =>
-      this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em>${buildKey(i)}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
+      this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em data-key="build${i + 1}">${keyText(`build${i + 1}` as Action)}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
     tray.append(el('div', 'gap'));
     this.tools = {
-      axe: card({ kind: 'axe' }, 'Axe', `<em>X</em>${AXE}<span>Axe</span>`, 'card tool'),
-      torch: card({ kind: 'torch' }, 'Torch', `<em>T</em>${TORCH}<span>Torch</span>`, 'card tool'),
+      axe: card({ kind: 'axe' }, 'Axe', `<em data-key="axe">${keyText('axe')}</em>${AXE}<span>Axe</span>`, 'card tool'),
+      torch: card({ kind: 'torch' }, 'Torch', `<em data-key="torch">${keyText('torch')}</em>${TORCH}<span>Torch</span>`, 'card tool'),
     };
     const corner = el('div', 'corner');
     this.fast = el('button', '', '1x');
-    this.fast.title = 'Game speed (F)';
+    this.fast.title = `Game speed (${label('speed')})`;
     this.fast.onclick = () => { act.speed(); this.fast.blur(); };
     const pause = el('button', '', 'Pause');
     pause.onclick = () => { act.pause(); pause.blur(); };
@@ -136,7 +135,7 @@ export class Hud {
     }
     this.pieces.forEach((b, i) => {
       const piece = p.hand[i].piece;
-      this.set(b, piece ? `<em>${i + 1}</em>${PIECE_ICONS[piece]}<span>${PIECES[piece].name}</span>` : '');
+      this.set(b, piece ? `<em>${keyText(`span${i + 1}` as Action)}</em>${PIECE_ICONS[piece]}<span>${PIECES[piece].name}</span>` : '');
       b.classList.toggle('wait', !piece);
       b.classList.toggle('on', tool?.kind === 'piece' && tool.slot === i);
       b.classList.toggle('poor', p.timber < 1);
