@@ -7,6 +7,7 @@ src/sim/      the match itself. No drawing, no page, no clock, no Math.random.
   world.ts      orders, supply, one tick, winning
   fire.ts guns.ts trundlers.ts kites.ts   one system each
   map.ts        plans -> maps, and the scattered map
+src/campaign/ missions: maps laid by hand, goals, scripts and what is said
 src/ai/       computer players: read the World, return commands
 src/render/   draws a World; never changes it
 src/audio/    sound and music, made from arithmetic: see SOUND.md
@@ -40,6 +41,17 @@ Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -
 
 ## Who is in a battle
 
+`BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival.
+
+## Missions
+
+A mission is a `Mission` in `src/campaign/act*.ts`: a map, seats, goals, beats and lines. `Story` runs its script after every tick, and `Guide` shows it. `story.ts` and everything it uses draws nothing, so missions are tested without a screen.
+
+- **Rules** that differ go in `limits` (one player) or `twist` (everyone). They are part of `State`, so the simulation still knows nothing of missions.
+- **Goals** stay met once met. When all are met the mission is won, as it is when every rival hall has burnt. `fails` are other ways to lose.
+- **Beats** make things happen, through `Stage`. A beat keeps nothing in variables: what it must remember goes in `stage.memory`, which is saved with the battle.
+- **A seat with no level** does nothing by itself. Puzzle missions use that.
+- `npx vite-node tools/mission.ts <id> steady 5` prints the map and lets a computer play the mission five times. `node tools/campaignplay.mjs`, after a build, plays the lessons with a real mouse and takes a picture of every mission.
 `BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival. `plan.style` picks a kind of scattered map. `src/game/lineup.ts` has the usual seat plans, and `src/game/livery.ts` decides who wears which colour: models take a `Livery`, not a company.
 
 Maps come from `buildMap(plan, rng)`. `mirror: 'turn'` makes two sides, `'cross'` four corners, and `'none'` leaves every island where the plan puts it, with `home` giving the player's number.

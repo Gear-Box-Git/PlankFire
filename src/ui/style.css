@@ -35,6 +35,7 @@ button:disabled { opacity: .45; cursor: default; }
 .card span { font-size: 13px; line-height: 1; font-weight: 800; white-space: nowrap; }
 .card em { position: absolute; left: 4px; top: 2px; font: 700 12px/1 "Alegreya Sans"; color: #c8b48c; }
 .card u { position: absolute; right: 4px; top: 2px; font: 800 14px/1 "Alegreya Sans"; color: #ffd98c; text-decoration: none; }
+.card[hidden] { display: none; }
 .card.swap { width: 26px; } .card.wait::after { content: ""; width: 22px; height: 22px; border: 3px solid #5a6796; border-top-color: #fff; border-radius: 50%; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 
@@ -71,3 +72,22 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 .columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-items: start; } .columns > h2, .columns > .row:last-child { grid-column: 1 / -1; } .columns > .row:last-child { margin-bottom: 0; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 26px; margin-bottom: 14px; }
 .sheet .keys label { grid-template-columns: 1fr 112px; margin: 0; } .keys button { padding: 3px 6px; }
+
+/* ---- missions ---- */
+.guide { position: absolute; top: 78px; left: 14px; width: 310px; padding: 0; background: #efe3c8; color: #2c1f14; border-color: #7a5727; }
+.guide ul { list-style: none; margin: 0; padding: 8px 12px; font-weight: 800; line-height: 1.25; } .guide li { padding: 2px 0 2px 22px; position: relative; }
+.guide li::before { content: ""; position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border: 2px solid #7a5727; } .guide li.met { opacity: .6; } .guide li.met::before { background: #5c7a2a; }
+.guide li.now::before { border-color: #b5281c; } .guide li b { color: #a03418; white-space: nowrap; }
+.guide .talk { border-top: 2px solid #b89a62; padding: 9px 12px; } .guide .talk[hidden] { display: none; }
+.guide .speech { display: grid; grid-template-columns: 58px 1fr; gap: 4px 10px; background: #e2d1ab; } .guide .speech svg { width: 58px; height: 58px; border: 2px solid #7a5727; display: block; }
+.guide .speech strong { display: block; font: 700 18px/1.1 Grenze, serif; margin-bottom: 2px; } .guide .speech button { grid-column: 2; justify-self: end; font-size: 14px; padding: 1px 10px; }
+.arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.arrow::after { content: ""; position: absolute; left: -15px; top: -44px; border: 15px solid transparent; border-top: 24px solid var(--hot); border-bottom: 0; filter: drop-shadow(0 0 0 #000) drop-shadow(0 2px 0 #33231a); animation: bob .8s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-12px); } }
+.card.look { border-color: var(--hot); outline: 3px solid var(--hot); animation: look .7s ease-in-out infinite alternate; } @keyframes look { to { border-color: #fff; background: #a4561c; } }
+@container (max-width: 900px) { .guide { width: 230px; font-size: 15px; } }
+
+.missions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 14px; } .missions button { text-align: left; padding: 6px 12px; line-height: 1.2; }
+.missions button small { display: block; font-weight: 400; font-size: 15px; } .missions .won { border-left: 8px solid #7f9a3a; } .missions .next { background: #7c2a1f; } .missions h3 { grid-column: 1 / -1; margin: 8px 0 0; }
+.said { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; margin: 12px 0; } .said svg { width: 64px; border: 2px solid var(--brass); display: block; } .said strong { display: block; font: 700 20px/1.1 Grenze, serif; }
+@container (max-width: 700px) { .missions { grid-template-columns: 1fr; } }

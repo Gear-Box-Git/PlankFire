@@ -76,7 +76,7 @@ export class Captain {
   /** Easier captains leave you in peace at first, unless you bring the war to them. */
   private calm(w: World): boolean {
     const s = w.state, door = s.map.halls[this.player].door;
-    return s.tick < secs(this.temper.patience) && s.players[this.player].hall >= 100 &&
+    return s.tick < secs(this.temper.patience) && s.players[this.player].hall >= s.players[this.player].full &&
       !this.foes(w).some(f => BUILDS[f.type].gun && w.dist(f.cell, door) < 15);
   }
 
@@ -177,7 +177,7 @@ export class Captain {
     let best: { cmd: Command & { do: 'build' }; score: number } | null = null;
 
     const offer = (type: BuildType, cell: number, dir: Dir, value: number) => {
-      if (value <= 0) return;
+      if (value <= 0 || !w.allowed(this.player, type)) return;
       const cost = BUILDS[type].cost;
       if (cost > me.timber + 6) return;
       const score = (value * (taste[type] ?? 1)) / Math.pow(cost, 0.7) + this.jitter();

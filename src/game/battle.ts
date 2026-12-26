@@ -1,13 +1,16 @@
 import { Captain, type Level } from '../ai/captain';
+import { missionById } from '../campaign/missions';
+import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, KITE, LAY, PIECES, TICKS, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
-import type { Command, Dir, GameMap } from '../sim/state';
+import { BUILDS, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
+import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, GIFT, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { actionFor, kbd, type Action } from './keys';
 import { Coach } from './coach';
+import { Guide } from './guide';
 import type { SavedBattle } from './saves';
 import { settings } from './settings';
 import { escapeHtml, sides, type Side } from './sides';
@@ -20,6 +23,12 @@ export interface Seat {
   level?: Level;
   /** What to call them on screen. */
   name?: string;
+  /** Timber and hall strength at the start, where they are not the usual. */
+  timber?: number;
+  hall?: number;
+  limits?: Limits;
+  /** The computer sits still for this many seconds. */
+  wake?: number;
 }
 
 /** Plain data: it is stored with a saved battle. `mode` names the menu entry the battle belongs to. */
@@ -32,6 +41,10 @@ export interface BattlePlan {
   me?: number;
   /** A finished map. Left out, one is scattered from the seed to suit the number of seats. */
   map?: GameMap;
+  /** Rules that differ from the usual. */
+  twist?: Twist;
+  /** The mission whose script runs beside this battle, and how hard it was asked to be. */
+  mission?: { id: string; level: Level };
   /** The kind of map to scatter, if there is no `map`. Any kind if left out. */
   style?: MapStyle;
   coach?: boolean;
@@ -73,6 +86,9 @@ export class Battle {
   private onPage = false;
   private held = new Map<string, Action>();
   private coach: Coach | null;
+  /** The mission being played, if this is one. Its `memory` belongs with a saved battle. */
+  readonly story: Story | null;
+  private guide: Guide | null;
   readonly sides: Side[];
   private warned = new Map<string, number>();
   private off = new AbortController();
@@ -83,10 +99,12 @@ export class Battle {
     this.id = saved?.id ?? newId();
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
-    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style });
+    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style, twist: plan.twist });
+    this.story = plan.mission ? new Story(missionById(plan.mission.id), this.world, this.me, plan.mission.level, saved?.story) : null;
     view.setWorld(this.world);
     let mind = 0;
     this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
+    if (!saved) for (const c of this.captains) c.memory.wake += secs(plan.seats[c.player].wake ?? 0);
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, plan.seats.map(s => !!s.name), {
       give: to => { this.order({ do: 'give', to, amount: GIFT }, `You need ${GIFT} timber to give`); },
@@ -96,6 +114,7 @@ export class Battle {
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
+    this.guide = this.story && new Guide(this.story, this.hud.root);
     this.coach = plan.coach && !plan.watch && !settings.taught ? new Coach(this.hud.coach) : null;
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
@@ -107,7 +126,7 @@ export class Battle {
   /** This battle as plain data, to go on with later. */
   save(): SavedBattle {
     return structuredClone({
-      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory),
+      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory), story: this.story?.memory,
       look: [this.view.look.x, this.view.look.y] as [number, number], zoom: this.view.zoom, speed: this.speed,
     });
   }
@@ -150,7 +169,7 @@ export class Battle {
       this.held.set(e.code, a);
       if (e.repeat) return;
       if (a.startsWith('span')) this.choose({ kind: 'piece', slot: Number(a[4]) - 1 });
-      else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type && this.mayBuild(type)) this.choose({ kind: 'build', type }); }
+      else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type && this.world.allowed(this.me, type)) this.choose({ kind: 'build', type }); }
       else if (a === 'axe' || a === 'torch') this.choose({ kind: a });
       else if (a === 'turn') this.rotate(e.shiftKey ? -1 : 1);
       else if (a === 'speed') this.speed = this.speed === 1 ? 2 : 1;
@@ -184,9 +203,6 @@ export class Battle {
   }
 
   private perPixel = () => 17 / this.view.zoom / this.canvas.clientHeight;
-
-  /** Some builds belong to one company. */
-  private mayBuild(type: BuildType) { const only = BUILDS[type].only; return !only || only === this.world.state.players[this.me].company; }
 
   private rotate(by: number) {
     if (this.tool?.kind === 'build') this.dir = (((this.dir ?? guessDir(this.world, this.me, this.tool.type, Math.max(0, this.hover))) + by + 4) % 4) as Dir;
@@ -264,7 +280,7 @@ export class Battle {
       const b = BUILDS[t.type], why = !this.hud.hovered && c >= 0 ? w.whyNotBuild(this.me, t.type, c) : null;
       return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ` ${kbd('turn')} turns it.` : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
     }
-    if (t?.kind === 'axe') return '<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get half its timber back as wreckage.';
+    if (t?.kind === 'axe') return `<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get ${(w.state.twist.scrap ?? ECONOMY.scrap) >= 1 ? 'all' : 'half'} its timber back as wreckage.`;
     if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
     const b = c >= 0 ? w.state.builds[c] : null;
     if (b) {
@@ -289,15 +305,18 @@ export class Battle {
   }
 
   /** Watch a hall come down, then show the end screen. */
-  private finish(won: boolean, fell: number) {
+  private finish(won: boolean, fell: number | null) {
     if (this.over) return;
     this.over = true;
     this.onOver?.(won);
     this.choose(null);
     if (!this.plan.watch) this.sound.end(won);
-    const w = this.world, hall = w.state.map.halls[fell].cells[2];
-    this.view.look.set(w.x(hall), w.z(hall));
-    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
+    const w = this.world;
+    if (fell !== null) {
+      const hall = w.state.map.halls[fell].cells[2];
+      this.view.look.set(w.x(hall), w.z(hall));
+    }
+    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, fell === null ? 2500 : 5000);
   }
 
   private advance(dt: number) {
@@ -335,10 +354,11 @@ export class Battle {
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {
           const fell = events.findLast(f => f.e === 'hallfell');
-          this.finish(e.winner === w.team(this.me), fell?.e === 'hallfell' ? fell.player : this.me);
+          this.finish(e.winner === w.team(this.me), fell?.e === 'hallfell' ? fell.player : null);
         }
       }
       this.coach?.step(w, this.me, events);
+      this.story?.step(events);
     }
   }
 
@@ -352,6 +372,7 @@ export class Battle {
     this.aim();
     this.canvas.style.cursor = this.drag && this.drag.moved > 5 ? 'grabbing' : this.tool ? 'crosshair' : 'default';
     this.hud.describe(this.paused ? null : this.describe());
+    this.guide?.frame(this.view, !!this.tool);
     this.hud.update(this.world, this.me, this.tool, this.speed, this.paused);
     this.view.draw(this.paused ? 0 : dt, this.over ? 0 : Math.min(1, this.lag));
   }

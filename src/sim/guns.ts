@@ -10,7 +10,7 @@ export function destroyBuild(w: World, b: Build, wreckage: boolean) {
   const s = w.state;
   if (s.builds[b.cell] !== b) return;
   s.builds[b.cell] = null;
-  if (wreckage) s.scrap[b.cell] += Math.ceil(BUILDS[b.type].cost * ECONOMY.scrap);
+  if (wreckage) s.scrap[b.cell] += Math.ceil(BUILDS[b.type].cost * (s.twist.scrap ?? ECONOMY.scrap));
   w.events.push({ e: 'destroyed', cell: b.cell, type: b.type, owner: b.owner });
   if (b.type === 'magazine') {
     w.markStale();
