@@ -118,16 +118,18 @@ const lobby: Screen = (s, m) => {
   code.textContent = `${me.code.slice(0, 3)} ${me.code.slice(3)}`;
   const copy = m.button('Copy', () => { navigator.clipboard?.writeText(me.code).then(() => (copy.textContent = 'Copied'), () => {}); });
   s.classList.add('broad');
-  s.append(heading('Your room'), m.row(code, copy), line('Friends choose “Play with others” and type this code.'));
+  const left = el('div'), right = el('div'), both = el('div', 'lobby');
+  both.append(left, right);
+  s.append(heading('Your room'), m.row(code, copy, line('Friends choose “Play with others” and type this code.')), both);
 
   if (lead) {
-    s.append(
+    left.append(
       m.pick<Lineup>('Battle', (Object.keys(LINEUPS) as Lineup[]).filter(k => LINEUPS[k].teams.length >= me.people).map(k => [k, LINEUPS[k].name] as const), () => room.kind, k => me.setKind(k), k => LINEUPS[k].blurb),
     );
     if (room.seats.some(q => !q.peer) && room.kind !== 'duel')
-      s.append(m.pick<Room['level']>('The computer fills empty seats', [['gentle', 'Gentle'], ['steady', 'Steady'], ['fierce', 'Fierce']], () => room.level, v => me.set({ level: v })));
-    s.append(m.pick<MapStyle | 'any'>('Islands', [['any', 'Any'], ...(Object.keys(MAPS.styles) as MapStyle[]).map(k => [k, MAPS.styles[k].name] as const)], () => room.style, v => me.set({ style: v })));
-  } else s.append(el('h3', '', LINEUPS[room.kind].name), line(LINEUPS[room.kind].blurb));
+      left.append(m.pick<Room['level']>('The computer fills empty seats', [['gentle', 'Gentle'], ['steady', 'Steady'], ['fierce', 'Fierce']], () => room.level, v => me.set({ level: v })));
+    left.append(m.pick<MapStyle | 'any'>('Islands', [['any', 'Any'], ...(Object.keys(MAPS.styles) as MapStyle[]).map(k => [k, MAPS.styles[k].name] as const)], () => room.style, v => me.set({ style: v })));
+  } else left.append(el('h3', '', LINEUPS[room.kind].name), line(LINEUPS[room.kind].blurb));
 
   const seats = el('div', 'seats'), colours = liveries(room.seats);
   // Partners stand under each other.
@@ -142,7 +144,7 @@ const lobby: Screen = (s, m) => {
     b.append(under);
     seats.append(b);
   }
-  s.append(seats, m.pick<CompanyId>('Your company', (Object.keys(COMPANIES) as CompanyId[]).map(c => [c, COMPANIES[c].name] as const), () => room.seats[seat]?.company ?? company, c => { company = c; me.setCompany(c); }, c => COMPANIES[c].blurb));
+  right.append(seats, m.pick<CompanyId>('Your company', (Object.keys(COMPANIES) as CompanyId[]).map(c => [c, COMPANIES[c].name.replace(/^The | Company$/g, '')] as const), () => room.seats[seat]?.company ?? company, c => { company = c; me.setCompany(c); }, c => COMPANIES[c].blurb));
   if (lead) {
     const go = m.button('Start the battle', () => me.begin(newSeed()), 'big');
     go.disabled = me.people < 2 || !me.gathered;
