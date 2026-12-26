@@ -63,7 +63,7 @@ export class Battle {
   paused = false;
   over = false;
   /** A menu lies over the battle, so keys are not for us. */
-  covered = false;
+  covered = () => false;
   /** Called the moment the battle is decided, some seconds before the end screen. */
   onOver: ((won: boolean) => void) | null = null;
   /** The end screen has been shown. */
@@ -77,10 +77,12 @@ export class Battle {
   private ways = new Map<string, number>();
   private choices: Fit[] = [];
   private fit: Fit | null = null;
+  /** Actions whose key is held down. */
   private keys = new Set<Action>();
   private drag: { x: number; y: number; moved: number } | null = null;
   private pointer = { x: 0, y: 0, inside: false };
   private onPage = false;
+  private held = new Map<string, Action>();
   private coach: Coach | null;
   /** The mission being played, if this is one. Its `memory` belongs with a saved battle. */
   readonly story: Story | null;
@@ -152,7 +154,7 @@ export class Battle {
     const on = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, target: EventTarget = window, passive = true) =>
       target.addEventListener(t, f as EventListener, { signal: this.off.signal, passive });
     on('keydown', e => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over || this.covered) return;
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over || this.covered()) return;
       if (e.key === 'Escape') { if (e.repeat) return; if (this.tool) this.choose(null); else onPause(); return; }
       const a = actionFor(e);
       if (!a) return;
@@ -160,6 +162,7 @@ export class Battle {
       if (a === 'pause') { if (!e.repeat) onPause(); return; }
       if (this.paused) return;
       this.keys.add(a);
+      this.held.set(e.code, a);
       if (e.repeat) return;
       if (a.startsWith('span')) this.choose({ kind: 'piece', slot: Number(a[4]) - 1 });
       else if (a.startsWith('build')) { const type = BUILD_ORDER[Number(a[5]) - 1]; if (type) this.choose({ kind: 'build', type }); }
@@ -168,7 +171,7 @@ export class Battle {
       else if (a === 'speed') this.speed = this.speed === 1 ? 2 : 1;
       else if (a === 'home') this.visit(this.me);
     }, window, false);
-    on('keyup', e => { const a = actionFor(e); if (a) this.keys.delete(a); });
+    on('keyup', e => { const a = this.held.get(e.code); if (a) this.keys.delete(a); }); // by place: Shift may have changed the letter since
     on('mouseout', e => { if (!e.relatedTarget) this.onPage = false; });
     on('blur', () => { this.onPage = false; this.keys.clear(); this.drag = null; });
     on('pointermove', e => {
@@ -352,7 +355,7 @@ export class Battle {
   frame(dt: number) {
     if (!this.paused) this.advance(dt);
     const k = dt * 16 * settings.scroll / this.view.zoom, on = (a: Action, edge: boolean) => (this.keys.has(a) || edge ? 1 : 0);
-    const { x, y } = this.pointer, edge = settings.edge && this.onPage && !this.drag && !this.plan.watch;
+    const { x, y } = this.pointer, edge = settings.edge && this.onPage && !this.drag && !this.plan.watch && !this.covered();
     const right = on('right', edge && x >= innerWidth - 3) - on('left', edge && x <= 2), down = on('down', edge && y >= innerHeight - 3) - on('up', edge && y <= 2);
     if (!this.paused && (right || down)) this.view.pan(right * k, down * k);
     this.aim();

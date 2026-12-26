@@ -68,7 +68,7 @@ describe('saved battles', () => {
     store.keep(old, 'old', false, 2);
     expect(store.saves().map(s => [s.name, store.playable(s)])).toEqual([['old', false], ['fine', true]]);
     const [key, text] = [...box.map].find(([, v]) => v.includes('"fine"'))!;
-    box.map.set(key, text.replace('"version":1', '"version":0'));
+    box.map.set(key, text.replace('"version":2', '"version":1'));
     expect(store.saves().some(store.playable)).toBe(false);
   });
 });

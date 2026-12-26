@@ -26,6 +26,7 @@ const ui = document.querySelector<HTMLDivElement>('#ui')!;
 const sound = new Sound();
 
 let battle: Battle;
+let menus: Menus; // made after the first battle, the one behind it
 let savedAt = 0; // tick of the last autosave
 let view: BattleView;
 try {
@@ -40,6 +41,7 @@ const modeOf = (b: Battle) => MODES.find(m => m.id === b.plan.mode) ?? skirmish;
 function start(plan: BattlePlan, saved?: SavedBattle) {
   battle?.dispose();
   battle = new Battle(canvas, view, sound, structuredClone(plan), over, pause, saved);
+  battle.covered = () => menus?.isOpen ?? false;
   battle.onOver = won => { dropAuto(battle.id); if (!battle.plan.watch) modeOf(battle).finished?.(battle, won); };
   savedAt = battle.world.state.tick;
   sound.playing = true;
@@ -63,7 +65,7 @@ function pause() {
 }
 
 demo();
-const menus = new Menus(ui, { sound, battle: () => battle, mode: modeOf, start, demo }, title);
+menus = new Menus(ui, { sound, battle: () => battle, mode: modeOf, start, demo }, title);
 menus.open(title);
 
 function fit() { view.resize(window.innerWidth, window.innerHeight); }

@@ -20,14 +20,15 @@ function open() {
     backgroundColor: '#1b2444', title: 'Plankfire', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: !smoke },
   });
-  win.once('ready-to-show', () => { if (!smoke) win.maximize(); win.show(); });
+  let full = false;
+  win.once('ready-to-show', () => { if (!smoke) win.maximize(); win.show(); if (full) win.setFullScreen(true); });
   // The game never leaves its own page; links open in the person's browser.
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
-  ipcMain.on('full-screen', (_, on) => win.setFullScreen(on));
+  ipcMain.on('full-screen', (_, on) => { full = on; if (win.isVisible()) win.setFullScreen(on); });
   ipcMain.on('quit', () => app.quit());
   if (smoke) watch(win);
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));

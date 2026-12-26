@@ -21,7 +21,7 @@ export interface SavedBattle {
 export interface Save { key: string; version: number; name: string; auto: boolean; at: number; battle: SavedBattle }
 
 /** Raise this when an old saved battle would no longer play properly. New fields in `State` are noticed without it. */
-const VERSION = 1;
+const VERSION = 2;
 const PRE = 'plankfire.save.';
 export const LIMITS = { auto: 3, kept: 20 };
 
@@ -67,7 +67,9 @@ export const dropAuto = (id: string) => discard(`${PRE}auto.${id}`);
 export function playable({ battle, version }: Save): boolean {
   if (version !== VERSION) return false;
   try {
-    const s = battle.state, fresh = World.create({ seed: 1, players: s.players.map(p => ({ company: p.company, team: p.team })), map: s.map }).state;
+    const s = battle.state;
+    if (battle.plan.seats?.length !== s.players.length) return false;
+    const fresh = World.create({ seed: 1, players: s.players.map(p => ({ company: p.company, team: p.team })), map: s.map }).state;
     const has = (old: object, now: object) => Object.keys(now).every(k => k in old);
     return has(s, fresh) && s.players.every((p, i) => has(p, fresh.players[i])) && s.winner < 0 && !!new World(structuredClone(s));
   } catch { return false; }
