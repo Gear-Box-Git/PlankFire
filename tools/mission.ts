@@ -37,6 +37,7 @@ for (const m of id === 'all' ? MISSIONS : [missionById(id)]) {
     // A walker only lays bridges to wherever the guide points, one span at a time, as somebody in a hurry would.
     const walker = m.id === 'burning-behind', think = { gentle: 80, steady: 50, fierce: 20 }[skill as Level];
     if (!walker) caps.push(new Captain(0, skill as Level, plan.seed + 99));
+    const marks: string[] = [];
     while (w.state.winner < 0 && w.state.tick < 25 * 60 * 20) {
       for (const c of caps) for (const cmd of c.think(w)) w.issue(c.player, cmd);
       if (walker && w.state.tick % think === 0 && !Object.values(w.state.pieces).some(p => p.owner === 0 && p.cells.some(c => (w.state.tiles[c]?.liveAt ?? 0) > w.state.tick))) {
@@ -45,9 +46,10 @@ for (const m of id === 'all' ? MISSIONS : [missionById(id)]) {
       }
       w.step();
       story.step(w.drain());
+      if (w.state.tick % 4800 === 0) marks.push(w.state.players.map(p => Math.ceil(p.hall)).join('/'));
     }
     const s = w.state;
-    won.push(`${s.winner === 0 ? 'WON ' : s.winner < 0 ? 'open' : 'lost'} ${(s.tick / 1200).toFixed(1)}m halls ${s.players.map(p => Math.ceil(p.hall)).join('/')} hauled ${s.players.map(p => p.stats.hauled).join('/')} goals ${Object.entries(story.memory.goals).map(([g, t]) => `${g}@${Math.round(t / 20)}`).join(' ')}${story.memory.lost ? ` (${story.memory.lost})` : ''}`);
+    won.push(`${s.winner === 0 ? 'WON ' : s.winner < 0 ? 'open' : 'lost'} ${(s.tick / 1200).toFixed(1)}m halls ${s.players.map(p => Math.ceil(p.hall)).join('/')} every 4m ${marks.join(' ')} hauled ${s.players.map(p => p.stats.hauled).join('/')} goals ${Object.entries(story.memory.goals).map(([g, t]) => `${g}@${Math.round(t / 20)}`).join(' ')}${story.memory.lost ? ` (${story.memory.lost})` : ''}`);
     if (k === 0 && id !== 'all') console.log(picture(w));
   }
   console.log(`${m.id}\n  ${won.join('\n  ')}`);

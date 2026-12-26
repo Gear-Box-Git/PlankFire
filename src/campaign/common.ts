@@ -1,4 +1,5 @@
 import type { Level } from '../ai/captain';
+import type { Twist } from '../sim/state';
 import type { Stage } from './stage';
 
 /** The player's seat, and the first rival's, in every mission. */
@@ -6,7 +7,10 @@ export const HOME = 0;
 export const RIVAL = 1;
 
 /** Seconds for each timber a rival's hall gives, where the odds are against the player. The usual is 4. */
-export const PINCH: Record<Level, number> = { gentle: 10, steady: 7, fierce: 4 };
+export const PINCH: Record<Level, number> = { gentle: 16, steady: 11, fierce: 6 };
+
+/** Battles for a hall in the campaign are shorter than a skirmish: dry roofs, dry wind and embers all come sooner. */
+export const BRISK: Twist = { dewUntil: 150, dryAt: 7 * 60, emberAt: 12 * 60 };
 
 /** Far enough off that it never comes. */
 export const NEVER = 1e5;

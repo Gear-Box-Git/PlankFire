@@ -1,5 +1,5 @@
-import { BUILDS, COMPANIES } from '../sim/rules';
-import { HOME, NEVER, PINCH, RIVAL, shore } from './common';
+import { BUILDS, COMPANIES, type BuildType } from '../sim/rules';
+import { BRISK, HOME, NEVER, PINCH, RIVAL, shore } from './common';
 import { isles } from './isles';
 import type { Mission } from './mission';
 import type { Stage } from './stage';
@@ -17,6 +17,9 @@ const PERCH = 3;
 const inReach = (s: Stage, cell: number) => s.builds(RIVAL, 'magazine').some(m => { const d = s.w.dist(cell, m.cell); return d > BUILDS.kite.gun!.min && d <= BUILDS.kite.gun!.range + 0.5; });
 
 const hall = (s: Stage, id: number) => `${Math.ceil(s.player(id).hall)} left`;
+
+/** All that the two rivals bring to "Two Fronts" on Gentle: no Long Toms. */
+const LIGHT: BuildType[] = ['swivel', 'firepot', 'palisade', 'pump'];
 
 /** Missions 12 to 15: the Tallow Company is winning now, so Pim works for the Kitehands. */
 export const ACT3: Mission[] = [
@@ -45,7 +48,6 @@ export const ACT3: Mission[] = [
       s.bridge(RIVAL, [[25, 8], [22, 8], [22, 13]]);
       s.plant(RIVAL, 'swivel', 22, 13);
       s.plant(RIVAL, 'swivel', 22, 9);
-      s.plant(RIVAL, 'longtom', 25, 7, 2);
     },
     inOrder: true,
     goals: [
@@ -90,7 +92,7 @@ export const ACT3: Mission[] = [
       { x: 15, z: 29, r: 2.2, timber: 36 }, { x: 19, z: 5, r: 2.2, timber: 36 }, { x: 6, z: 17, r: 2.3, timber: 44 }, { x: 28, z: 17, r: 2.3, timber: 44 },
       { x: 27, z: 28, r: 1.7 }, { x: 7, z: 6, r: 1.7 },
     ], 13),
-    seats: level => [{ company: 'kitehands', timber: 14 }, { company: 'tallow', level, timber: 10, limits: { trickle: PINCH[level] } }],
+    seats: level => [{ company: 'kitehands', timber: 14 }, { company: 'tallow', level, wake: level === 'gentle' ? 30 : 0, timber: 10, limits: { trickle: PINCH[level] } }],
     goals: [
       {
         id: 'haul', text: 'Bring timber home', count: s => `${Math.min(HAUL, s.my.stats.hauled)} of ${HAUL}`, done: s => s.my.stats.hauled >= HAUL,
@@ -120,10 +122,11 @@ export const ACT3: Mission[] = [
       { x: 18, z: 7, r: 2.3, timber: 44 }, { x: 7, z: 8, r: 1.8 },
     ], 18),
     seats: level => [
-      { company: 'kitehands', team: 0, timber: 16, color: GOLD },
-      { company: 'tallow', team: 1, level, name: 'Tam', wake: 10, limits: { trickle: PINCH[level] } },
+      { company: 'kitehands', team: 0, timber: level === 'gentle' ? 24 : 16, hall: level === 'gentle' ? 180 : 100, color: GOLD },
+      { company: 'tallow', team: 1, level, name: 'Tam', wake: level === 'gentle' ? 60 : 10, limits: { trickle: PINCH[level] } },
       { company: 'ironwrights', team: 0, level, name: 'Ottoline', wake: 25, limits: { trickle: 10 } },
     ],
+    rules: BRISK,
     setup(s, level) { s.memory.n.doubt = { gentle: 330, steady: 240, fierce: 210 }[level]; s.memory.n.gift = { gentle: 24, steady: 12, fierce: 12 }[level]; },
     goals: [
       { id: 'burn', text: 'Burn the Tallow hall', count: s => hall(s, RIVAL), done: s => !s.player(RIVAL).alive },
@@ -163,10 +166,11 @@ export const ACT3: Mission[] = [
       { x: 5, z: 32, r: 2.2, timber: 40 }, { x: 35, z: 8, r: 2.2, timber: 40 },
     ], 19),
     seats: level => [
-      { company: 'kitehands', team: 0, timber: { gentle: 38, steady: 28, fierce: 24 }[level], hall: { gentle: 160, steady: 130, fierce: 120 }[level], color: GOLD },
-      { company: 'ironwrights', team: 1, level, name: 'Ottoline', wake: 15, hall: 80, limits: { trickle: PINCH[level] } },
-      { company: 'tallow', team: 1, level, name: 'Tam', wake: { gentle: 120, steady: 60, fierce: 60 }[level], hall: 80, limits: { trickle: PINCH[level] } },
+      { company: 'kitehands', team: 0, timber: { gentle: 38, steady: 28, fierce: 24 }[level], hall: { gentle: 180, steady: 130, fierce: 130 }[level], color: GOLD },
+      { company: 'ironwrights', team: 1, level, name: 'Ottoline', wake: level === 'gentle' ? 60 : 15, hall: 60, limits: { trickle: PINCH[level], ...(level === 'gentle' && { builds: LIGHT }) } },
+      { company: 'tallow', team: 1, level, name: 'Tam', wake: { gentle: 210, steady: 60, fierce: 75 }[level], hall: 60, limits: { trickle: PINCH[level], ...(level === 'gentle' && { builds: LIGHT }) } },
     ],
+    rules: BRISK,
     goals: [
       { id: 'iron', text: 'Burn the Ironwrights\' hall', count: s => hall(s, RIVAL), done: s => !s.player(RIVAL).alive },
       { id: 'tallow', text: 'Burn the Tallow hall', count: s => hall(s, THIRD), done: s => !s.player(THIRD).alive },

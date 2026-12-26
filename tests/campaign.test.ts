@@ -232,6 +232,16 @@ describe('the last two acts', () => {
     run(1);
     expect([w.state.winner, w.state.players[2].alive]).toEqual([0, true]);
   });
+  it("Poor Man's War counts her broken guns, not walls or pumps", () => {
+    const { w, story, s, run } = quiet('poor-mans-war');
+    for (let i = 0; i < 25; i++) {
+      for (const type of ['swivel', 'pump'] as const) { s.plant(1, type, 16, 16); w.events.push({ e: 'destroyed', cell: 0, type, owner: 1 }); w.state.builds[s.cell(16, 16)] = null; }
+      if (i === 23) { run(0.1); expect(story.memory.n.broken).toBe(24); }
+    }
+    expect(w.state.winner).toBe(-1);
+    run(0.1);
+    expect(w.state.winner).toBe(0);
+  });
   it('Turncoat is lost with your own hall, before she turns or after', () => {
     const { w, run } = quiet('turncoat');
     w.hurtHall(0, 999);
