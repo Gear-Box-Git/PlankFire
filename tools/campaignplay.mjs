@@ -144,6 +144,28 @@ if (what !== 'first') {
   const two = await find(() => ({ winner: plankfire.battle.world.state.winner, minutes: plankfire.battle.world.state.tick / 1200, goals: plankfire.battle.story.memory.goals }));
   console.log(JSON.stringify(two));
   check('the fire lesson is won by doing what it says', two.winner === 0);
+  // The kite lesson: bridge to the bare island, stand a post on it, and wait for the bang.
+  await page.evaluate(() => { plankfire.menus.close(); plankfire.start(plankfire.planFor(plankfire.missions.find(m => m.id === 'strings'), 'steady')); plankfire.hold(true); });
+  await run(0.2);
+  await shot('12-start');
+  for (let i = 0, last = ''; i < 90; i++) {
+    const now = await goal();
+    if (now !== last) await shot(`12-${last = now}`);
+    if (!now || now === 'burn') break;
+    if (now === 'perch') {
+      const at = await find(() => plankfire.battle.story.current.point(plankfire.battle.story.stage).cell), laid = () => find(() => plankfire.battle.world.state.players[0].stats.laid), before = await laid();
+      for (const k of ['1', '2', '3']) { await press(k, at); if (await laid() > before) break; }
+    } else if (now === 'post' && await find(() => plankfire.battle.world.state.players[0].timber >= 4 && !plankfire.battle.world.state.builds.some(b => b?.type === 'kite'))) {
+      await press('0', await find(() => plankfire.battle.story.current.point(plankfire.battle.story.stage).cell));
+    }
+    await run(2);
+  }
+  check('the kite lesson works by doing what it says', await goal() === 'burn');
+  // An ally who turns must look like a rival from then on.
+  await page.evaluate(() => { plankfire.menus.close(); plankfire.start(plankfire.planFor(plankfire.missions.find(m => m.id === 'turncoat'), 'steady')); plankfire.hold(true); plankfire.battle.story.memory.n.doubt = 1; });
+  await run(30);
+  await shot('14-turned');
+  check('a turncoat moves over to the rivals', await page.locator('.halls.others .hall').count() === 2);
   const ids = await page.evaluate(() => plankfire.missions.map(m => m.id));
   for (const [i, id] of ids.entries()) {
     await page.evaluate(id => { plankfire.menus.close(); plankfire.start(plankfire.planFor(plankfire.missions.find(m => m.id === id), 'steady')); plankfire.hold(true); const n = plankfire.battle.world.size / 2; plankfire.view.zoom = 17 / plankfire.battle.world.size; plankfire.view.look.set(n, n); }, id);

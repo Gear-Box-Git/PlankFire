@@ -54,7 +54,7 @@ const list: Screen = (s, m) => {
 const briefing = (mission: Mission): Screen => (s, m) => {
   s.append(heading(`${MISSIONS.indexOf(mission) + 1}. ${mission.name}`));
   const pay = el('p');
-  pay.textContent = `In the pay of ${COMPANIES[mission.hirer].name}. ${mission.twist}`;
+  pay.textContent = `In ${mission.hirer ? `the pay of ${COMPANIES[mission.hirer].name}` : "nobody's pay"}. ${mission.twist}`;
   s.append(pay, ...said(mission.brief));
   if (!mission.fixed) s.append(m.pick<Level>('How hard', LEVELS, level, v => { progress.flags.level = v; saveProgress(); }));
   const go = m.button('Begin', () => m.start(planFor(mission, level())), 'big');

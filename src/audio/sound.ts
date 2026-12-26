@@ -294,6 +294,7 @@ export class Sound {
         break;
       }
       case 'destroyed': this.hit(e.type === 'swivel' || e.type === 'longtom' || e.type === 'firepot' ? 'smash_gun' : 'smash', spot, { rate: e.type === 'longtom' ? 0.85 : 1 }); break;
+      case 'bolt': this.hit('blast', spot, { rate: 0.7, gain: 0.6 }); break;
       case 'blast': this.hit('blast', spot, { gap: 0.12 }); this.hush(0.3, 0.9); break;
       case 'ignite': this.hit('ignite', spot, { gap: 0.12 }); break;
       case 'douse': this.hit('douse', spot, { gap: 0.15 }); break;

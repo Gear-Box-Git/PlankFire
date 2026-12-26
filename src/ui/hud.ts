@@ -37,6 +37,8 @@ export class Hud {
   private timber = el('div', 'panel timber', '<b>0</b><span>timber<small></small></span>');
   private clock = el('div', 'panel clock', '<b></b><span></span>');
   private halls: HTMLButtonElement[];
+  private ours = el('div', 'halls ours');
+  private others = el('div', 'halls others');
   private gives = new Map<number, HTMLButtonElement>();
   private tip = el('div', 'panel tip');
   private news = el('div', 'news');
@@ -50,7 +52,7 @@ export class Hud {
 
   constructor(w: World, private sides: Side[], private named: boolean[], act: HudActions) {
     // Our side stacks up from the bottom left with you at the foot, and everyone else from the bottom right.
-    const ours = el('div', 'halls ours'), others = el('div', 'halls others');
+    const { ours, others } = this;
     this.halls = w.state.players.map(p => {
       const b = el('button', 'panel hall');
       b.style.background = panelColor(sides[p.id].livery);
@@ -58,7 +60,7 @@ export class Hud {
       b.onclick = () => { act.visit(p.id); b.blur(); };
       return b;
     });
-    sides.forEach((s, i) => { if (s.side === 'me') ours.prepend(this.halls[i]); else (s.side === 'ally' ? ours : others).append(this.halls[i]); });
+    this.group();
     sides.forEach((s, i) => {
       if (s.side !== 'ally') return;
       const b = el('button', 'give', `Give ${GIFT} timber`);
@@ -111,6 +113,11 @@ export class Hud {
     e.innerHTML = html;
   }
 
+  /** Put every hall's panel on the side it is on. Called again if somebody changes sides. */
+  group() {
+    this.sides.forEach((s, i) => { if (s.side === 'me') this.ours.prepend(this.halls[i]); else (s.side === 'ally' ? this.ours : this.others).append(this.halls[i]); });
+  }
+
   say(text: string, good = false) {
     const d = el('div', good ? 'good' : '');
     d.textContent = text;
@@ -148,7 +155,7 @@ export class Hud {
       this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${(q.hall / q.full) * 100}%"></i></div>`);
       this.halls[q.id].classList.toggle('gone', !q.alive);
       const give = this.gives.get(q.id);
-      if (give) { give.hidden = !q.alive || !p.alive; give.classList.toggle('poor', p.timber < GIFT); }
+      if (give) { give.hidden = !q.alive || !p.alive || w.hostile(q.id, p.id); give.classList.toggle('poor', p.timber < GIFT); }
     }
     this.pieces.forEach((b, i) => {
       const piece = p.hand[i].piece;

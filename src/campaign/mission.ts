@@ -37,8 +37,8 @@ export interface Beat {
 export interface Mission {
   id: string;
   name: string;
-  /** Whose pay Pim is in. */
-  hirer: CompanyId;
+  /** Whose pay Pim is in, or nobody's. */
+  hirer: CompanyId | null;
   /** What is unusual here, in one line, for the list and the briefing. */
   twist: string;
   brief: Line[];
@@ -55,6 +55,8 @@ export interface Mission {
   goals: Goal[];
   /** Goals are met one at a time, in order, and later ones are not shown yet. */
   inOrder?: boolean;
+  /** The last thing to happen when it is won, however it was won. */
+  ending?(s: Stage): void;
   /** Ways to lose besides losing the hall. */
   fails?: { why: string; when(s: Stage): boolean }[];
   beats?: Beat[];

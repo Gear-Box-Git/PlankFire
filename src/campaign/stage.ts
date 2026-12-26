@@ -40,6 +40,8 @@ export class Stage {
   since(beat: string) { const at = this.memory.beats[beat]; return at === undefined ? -1 : (this.w.state.tick - at) / 20; }
   /** Can this player's people walk from their hall to an island? */
   reached(island: number, player = this.me) { return this.island(island).some(c => this.w.supply[this.w.team(player)][c]); }
+  /** Do this player's bridges join up with those of a partner? */
+  linked(partner: number) { return !!this.w.home[this.me][this.w.state.map.halls[partner].door]; }
   island(id: number) { return this.w.state.map.ground.flatMap((g, c) => (g === id ? [c] : [])); }
   /** Finished builds of a kind, or every gun. */
   builds(owner: number, type: BuildType | 'gun' | 'any' = 'any'): Build[] {
@@ -86,11 +88,21 @@ export class Stage {
   plant(owner: number, type: BuildType, x: number, z: number, dir: Dir = 0, hp = BUILDS[type].hp) {
     const s = this.w.state, cell = this.cell(x, z);
     if ((s.map.ground[cell] < 0 && !s.tiles[cell]) || s.map.solid.includes(cell)) throw new Error(`Nothing to stand a ${type} on at ${x}, ${z}`);
-    s.builds[cell] = { id: s.nextId++, type, owner, cell, dir, hp, readyAt: s.tick, reload: 0, ammo: SUPPLY.reserve, supplied: true, aim: -1 };
+    // A kite is made in the step in which its post is finished, so that one has still to come.
+    s.builds[cell] = { id: s.nextId++, type, owner, cell, dir, hp, readyAt: s.tick + (type === 'kite' ? 1 : 0), reload: 0, ammo: SUPPLY.reserve, supplied: true, aim: -1 };
     this.w.markStale();
   }
 
   light(cell: number) { return ignite(this.w, cell, this.me); }
+  /** The flagship stands here, five tiles along x and three deep. */
+  berth(x: number, z: number) {
+    const { map } = this.w.state;
+    map.ship = { cell: this.cell(x, z), wings: 0 };
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -2; dx <= 2; dx++) map.solid.push(this.cell(x + dx, z + dz));
+  }
+  wings(n: number) { if (this.w.state.map.ship) this.w.state.map.ship.wings = n; }
+  /** Lightning. */
+  strike(cell: number) { this.w.events.push({ e: 'bolt', cell }); this.light(cell); }
   give(timber: number, player = this.me) { this.player(player).timber += timber; }
   /** Pim's camp moves here: it is supplied, and timber can be brought to it. */
   camp(cell: number) { this.my.camps = [cell]; this.w.markStale(); }

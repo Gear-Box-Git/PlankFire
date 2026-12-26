@@ -138,6 +138,23 @@ export class Effects {
     this.put('halo', x, y, z, 0.84, 1, 0.84, 0, 0, this.c.setRGB(0.75 * strength * flicker, 0.27 * strength * flicker, 0.04 * strength));
   }
 
+  /** A jagged stroke from the clouds down to a plank. */
+  bolt(x: number, z: number) {
+    let bx = x + rnd(-1.5, 1.5), bz = z + rnd(-1.5, 1.5);
+    for (let y = 13; y > 0.2; y -= 0.22) {
+      const pull = 0.24 / Math.max(1, y);
+      bx += (x - bx) * pull + rnd(-0.16, 0.16); bz += (z - bz) * pull + rnd(-0.16, 0.16);
+      this.emit('spark', bx, y, bz, { size: 0.11, life: rnd(0.16, 0.34), color: 0xffffff, fade: 0x9fc4ff });
+    }
+    this.burst(x, 0.3, z, 0.9);
+  }
+
+  /** A few drops round a point, every frame. */
+  rain(x: number, z: number, wide: number) {
+    for (let i = 0; i < 5; i++)
+      this.emit('spark', x + rnd(-wide, wide), rnd(5, 8), z + rnd(-wide, wide), { vy: -15, vx: 1.5, size: 0.03, tall: 9, life: 0.5, color: 0xa9c3e6 });
+  }
+
   splinters(x: number, y: number, z: number, n = 8, iron = false, force = 1) {
     for (let i = 0; i < n; i++)
       this.emit('chip', x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3), {

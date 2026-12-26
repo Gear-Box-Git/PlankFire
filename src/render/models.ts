@@ -171,6 +171,47 @@ export function boatModel(company: Livery): THREE.Group {
   });
 }
 
+/** The great flagship: whole, upright, with a mast and furled sails, and up to two wings. Along x. */
+export function flagshipModel(coat: number, wings: number): THREE.Group {
+  return once(`flagship ${coat} ${wings}`, () => {
+    const k = new Kit(), turn = new Kit();
+    hull(turn, 2.9, 1.05, 1.15, 0, 1.35, 0, 0x8a5a30, -1);
+    // A painted band and a rail along both sides, and the deck between.
+    for (let i = 0; i < 12; i++) {
+      const u = (i + 0.5) / 6 - 1, w = 1.05 * Math.pow(1 - Math.pow(Math.abs(u), 2.4), 0.75), y = 1.35 + 0.28 * u * u;
+      turn.box(w * 1.96, 0.07, 0.5, 0, y - 0.04, u * 2.9, i % 2 ? 0xa9713a : 0x96612f);
+      for (const s of [-1, 1]) { turn.box(0.07, 0.26, 0.5, s * w, y + 0.08, u * 2.9, coat); turn.box(0.1, 0.05, 0.5, s * w, y + 0.24, u * 2.9, 0xe0c27a); }
+    }
+    turn.box(1.3, 0.75, 0.9, 0, 1.95, 2.05, 0x7a4a26);
+    turn.box(1.45, 0.1, 1.05, 0, 2.36, 2.05, coat);
+    for (const x of [-0.4, 0, 0.4]) turn.box(0.2, 0.24, 0.04, x, 1.98, 2.52, LIT, [0, 0, 0], true);
+    turn.tube(0.05, 0.08, 1.4, 0, 1.95, -3.2, 0x5f3b20, [-1.1, 0, 0], 6);
+    for (const [z, h] of [[-1.3, 2.7], [0.5, 3.3]]) {
+      turn.tube(0.06, 0.09, h, 0, 1.3 + h / 2, z, 0x5f3b20, [0, 0, 0], 7);
+      for (const f of [0.55, 0.88]) {
+        turn.tube(0.045, 0.045, 1.9, 0, 1.3 + h * f, z, 0x5f3b20, [0, 0, Math.PI / 2], 6);
+        turn.tube(0.12, 0.12, 1.6, 0, 1.2 + h * f, z, 0xe6dcc6, [0, 0, Math.PI / 2], 7);
+      }
+      turn.box(0.03, 0.26, 0.6, 0, 1.3 + h + 0.12, z + 0.3, coat);
+    }
+    // Props under the keel, until she can hold herself up.
+    if (wings < 2) for (const z of [-1.4, 0, 1.4]) for (const s of [-1, 1]) turn.box(0.1, 1.2, 0.1, s * 0.75, 0.5, z, 0x4b2f1b, [0, 0, s * 0.45]);
+    // Wings of new wood and sailcloth.
+    for (let n = 0; n < wings; n++) {
+      const s = n ? -1 : 1;
+      for (let i = 0; i < 5; i++) {
+        turn.box(1.9 - i * 0.16, 0.05, 0.34, s * (1.75 - i * 0.05), 1.75 + i * 0.03, -0.95 + i * 0.4, i % 2 ? 0xefe6d0 : 0xe0d3b4, [0, s * 0.12, s * 0.28]);
+      }
+      turn.tube(0.05, 0.07, 2.1, s * 1.8, 1.82, -1.15, 0xb98045, [0, s * 0.12, s * (0.28 - Math.PI / 2)], 6);
+    }
+    const g = turn.build();
+    g.rotation.y = Math.PI / 2;
+    const out = k.build();
+    out.add(g);
+    return out;
+  });
+}
+
 /** A stripped ship: the shell of a hull with its ribs standing out of it, whole on the far side and broken down on the near one. */
 export function wreckModel(variant: number): THREE.Group {
   return once(`wreck ${variant}`, () => {
