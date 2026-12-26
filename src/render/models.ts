@@ -5,7 +5,7 @@ import { at, Kit, scatter, shade } from './kit';
 
 /** Every solid thing in the game, built from simple shapes in code. All facing +x. */
 
-const WOOD = [0xa9713a, 0x96612f, 0xb98045, 0x885528, 0xa0692f];
+const WOOD = [0x94693c, 0x795230, 0xa67a49, 0x684526, 0x875d34];
 const BEAM = 0x5c381d, STONE = 0x8b8f98, BARREL = 0x4a5a72, LIT = 0xffe14a;
 export const DECK_Y = 0.12;
 
@@ -16,7 +16,7 @@ function once(key: string, make: () => THREE.Group): THREE.Group {
   return g.clone(); // meshes are copied, geometry is shared
 }
 
-export interface TileLook { company: Livery; iron: boolean; alongZ: boolean; open: number; variant: number; deck: boolean; lifts: boolean }
+export interface TileLook { company: Livery; iron: boolean; alongZ: boolean; open: number; variant: number; deck: boolean; lifts: boolean; char: number }
 
 /** One tile of bridge. `open` has a bit for each side with nothing joined to it (+x, +z, -x, -z). */
 export function tileModel(l: TileLook): THREE.Group {
@@ -33,10 +33,10 @@ export function tileModel(l: TileLook): THREE.Group {
         k.ball(0.055, a, 0.15, b, 0xb87436, 0.7, false, 6);
       }
     } else {
-      const n = 4;
+      const n = 5, burnt = [1, 0.62, 0.4, 0.24][l.char];
       for (let i = 0; i < n; i++) {
         const x = -0.5 + (i + 0.5) / n;
-        put(1 / n - 0.025, 0.07, 0.92 + r(0, 0.12), x, 0.08 + r(-0.012, 0.012), r(-0.03, 0.03), WOOD[Math.floor(r(0, 5))], r(-0.05, 0.05));
+        put(1 / n - 0.026, 0.07, 0.9 + r(0, 0.18), x, 0.08 + r(-0.016, 0.016), r(-0.045, 0.045), shade(WOOD[Math.floor(r(0, 5))], r(0.88, 1.12) * burnt), r(-0.06, 0.06));
       }
       for (const z of [-0.33, 0.33]) put(1, 0.1, 0.09, 0, 0, z, BEAM);
       if (l.lifts) for (const z of [-0.44, 0.44]) put(1, 0.05, 0.05, 0, 0.15, z, 0x8a95a5);
@@ -44,8 +44,8 @@ export function tileModel(l: TileLook): THREE.Group {
     // Posts along the open edges, capped in the company's colour.
     const post = (x: number, z: number, big: boolean) => {
       const w = big ? 0.11 : 0.075, h = big ? 0.5 : 0.36;
-      k.box(w, h, w, x, 0.02, z, l.iron ? 0x4c5563 : 0x5f3b20);
-      k.ball(w * 1.02, x, h / 2 + 0.05, z, l.iron ? shade(team, 0.75) : team, 0.95, false, 6);
+      k.box(w, h, w, x, 0.02, z, l.iron ? 0x4c5563 : shade(0x5f3b20, l.char ? 0.5 : 1));
+      k.ball(w * 1.02, x, h / 2 + 0.05, z, l.iron ? shade(team, 0.75) : shade(team, 1.12), 0.95, false, 6);
     };
     const sides: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     sides.forEach(([sx, sz], d) => {
@@ -64,23 +64,26 @@ export function tileModel(l: TileLook): THREE.Group {
   });
 }
 
-/** An upturned (or floating) boat: a long hull with a pale keel. `up` is 1 for a roof, -1 for a boat afloat. */
+/** An upturned (or floating) boat: a long clinker hull with a pale keel. `up` is 1 for a roof, -1 for a boat afloat. */
 function hull(k: Kit, len: number, wide: number, tall: number, x: number, y: number, z: number, color: number, up = 1) {
-  const N = 14, M = 10;
+  const N = 18, M = 12;
+  const point = (i: number, v: number, out = 0): [number, number, number] => {
+    const u = (i / N) * 2 - 1;
+    const w = wide * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.3)), 0.62) + out;
+    const lift = tall * 0.14 * Math.abs(u) ** 2.6; // the ends sweep up
+    return [Math.cos(v) * w, up * Math.pow(Math.max(0, Math.sin(v)), 0.72) * (tall * (0.86 + 0.1 * u * u) + out) + lift, u * len];
+  };
   const pos: number[] = [], tone: number[] = [];
-  const point = (i: number, j: number): [number, number, number] => {
-    const u = (i / N) * 2 - 1, v = (j / M) * Math.PI;
-    const w = wide * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4)), 0.75);
-    const sag = tall * (0.12 * u * u); // the ends sweep up
-    const h = tall * (0.82 + 0.3 * u * u);
-    return [Math.cos(v) * w, up * (Math.pow(Math.sin(v), 0.8) * h) + sag * (up > 0 ? 1 : 2), u * len];
+  const quad = (a: number[], b: number[], c: number[], d: number[], t: number) => {
+    pos.push(...(up > 0 ? [...a, ...d, ...b, ...b, ...d, ...c] : [...a, ...b, ...d, ...b, ...c, ...d]));
+    tone.push(t, t, t, t, t, t);
   };
   for (let i = 0; i < N; i++)
     for (let j = 0; j < M; j++) {
-      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1);
-      pos.push(...(up > 0 ? [...a, ...d, ...b, ...b, ...d, ...c] : [...a, ...b, ...d, ...b, ...c, ...d]));
-      const t = shade(color, j % 2 ? 0.86 : 1.08);
-      tone.push(t, t, t, t, t, t);
+      const v = (j / M) * Math.PI, v2 = ((j + 1) / M) * Math.PI;
+      quad(point(i, v), point(i + 1, v), point(i + 1, v2), point(i, v2), shade(color, j % 2 ? 0.94 : 1.08));
+      if (j % 2 === 0 && j !== M / 2) // tarred seams between the strakes
+        quad(point(i, v - 0.028, 0.012), point(i + 1, v - 0.028, 0.012), point(i + 1, v + 0.028, 0.012), point(i, v + 0.028, 0.012), shade(color, 0.36));
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -88,15 +91,23 @@ function hull(k: Kit, len: number, wide: number, tall: number, x: number, y: num
   k.add(g, at(x, y, z), () => tone[n++]);
   if (up > 0)
     for (let i = 0; i < N; i++) {
-      const a = point(i, M / 2), b = point(i + 1, M / 2);
+      const a = point(i, Math.PI / 2), b = point(i + 1, Math.PI / 2);
       const dy = b[1] - a[1], dz = b[2] - a[2];
-      k.box(0.09, 0.09, Math.hypot(dy, dz) + 0.02, x, y + (a[1] + b[1]) / 2 + 0.03, z + (a[2] + b[2]) / 2, 0xd9cdb8, [-Math.atan2(dy, dz), 0, 0]);
+      k.box(0.07 + wide * 0.045, 0.11, Math.hypot(dy, dz) + 0.03, x, y + (a[1] + b[1]) / 2 + 0.03, z + (a[2] + b[2]) / 2, i % 5 === 2 ? 0xb9ab92 : 0xe2d7c2, [-Math.atan2(dy, dz), 0, 0]);
     }
 }
 
 function walls(k: Kit, w: number, h: number, d: number, x: number, z: number) {
-  k.box(w, 0.22, d, x, 0.11, z, 0x777a80);
-  k.box(w * 0.94, h, d * 0.94, x, h / 2, z, 0xb7a68a);
+  // Two courses of rough stone under boarded walls.
+  const r = scatter(Math.round(w * 100));
+  for (const [y, out] of [[0.09, 0.05], [0.26, 0.02]] as const) {
+    k.box(w + out - 0.04, 0.17, d + out - 0.04, x, y, z, 0x55575e);
+    for (const s of [-1, 1]) {
+      for (let q = -d / 2; q < d / 2 - 0.08; ) { const l = Math.min(d / 2 - q, r(0.2, 0.42)); k.box(0.07, 0.15, l - 0.025, x + s * (w / 2 + out - 0.03), y, z + q + l / 2, shade(0x8d8f95, r(0.72, 1.12))); q += l; }
+      for (let q = -w / 2; q < w / 2 - 0.08; ) { const l = Math.min(w / 2 - q, r(0.2, 0.42)); k.box(l - 0.025, 0.15, 0.07, x + q + l / 2, y, z + s * (d / 2 + out - 0.03), shade(0x8d8f95, r(0.72, 1.12))); q += l; }
+    }
+  }
+  k.box(w * 0.94, h, d * 0.94, x, h / 2, z, 0x9c8a70);
   for (const sx of [-1, 1]) {
     for (let i = 0; i <= 4; i++) k.box(0.07, h, 0.08, x + sx * w * 0.48, h / 2, z + (i / 4 - 0.5) * d * 0.94, BEAM);
     for (let i = 0; i < 4; i += 2) k.box(0.03, h * 0.34, d * 0.1, x + sx * w * 0.485, h * 0.5, z + ((i + 0.5) / 4 - 0.5) * d * 0.94, LIT, [0, 0, 0], true);
@@ -106,6 +117,9 @@ function walls(k: Kit, w: number, h: number, d: number, x: number, z: number) {
     k.box(w * 0.18, h * 0.34, 0.03, x + w * 0.2, h * 0.5, z + sz * d * 0.485, LIT, [0, 0, 0], true);
   }
 }
+
+/** Company paint after years of weather: a little lighter and greyer than new. */
+const roofPaint = (team: number) => new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.12).multiplyScalar(1.1).getHex();
 
 /** The Great Hall fills 2 x 3 tiles, long side along z, with a cottage at each end of the yard. */
 export function hallModel(company: Livery, ruined = false): THREE.Group {
@@ -118,10 +132,11 @@ export function hallModel(company: Livery, ruined = false): THREE.Group {
       return k.build();
     }
     walls(k, 1.7, 1.0, 2.8, 0, 0);
-    hull(k, 2.05, 1.2, 1.25, 0, 0.9, 0, team);
-    k.tube(0.05, 0.06, 1.3, 0, 2.6, -1.1, 0x4b2f1b, [0, 0, 0], 6);
-    k.ball(0.15, 0, 3.32, -1.1, 0xfff2a0, 1.25, true);
-    k.box(0.03, 0.45, 0.6, 0, 2.8, -1.45, shade(team, 0.8), [0.25, 0, 0]);
+    hull(k, 2.1, 1.22, 1.3, 0, 0.82, 0, roofPaint(team));
+    k.tube(0.05, 0.065, 1.5, 0, 2.6, -1.0, 0x4b2f1b, [0, 0, 0], 6);
+    k.ball(0.16, 0, 3.42, -1.0, 0xfff2a0, 1.3, true);
+    k.box(0.03, 0.05, 0.72, 0, 3.12, -1.34, BEAM, [0.2, 0, 0]);
+    k.box(0.03, 0.55, 0.58, 0, 2.82, -1.38, shade(team, 0.85), [0.2, 0, 0]);
     return k.build();
   });
 }
@@ -130,7 +145,7 @@ export function cottageModel(company: Livery): THREE.Group {
   return once(`cottage ${company}`, () => {
     const k = new Kit();
     walls(k, 0.75, 0.55, 0.95, 0, 0);
-    hull(k, 0.78, 0.55, 0.5, 0, 0.5, 0, colorOf(company));
+    hull(k, 0.85, 0.58, 0.55, 0, 0.46, 0, roofPaint(colorOf(company)));
     return k.build();
   });
 }
@@ -139,41 +154,75 @@ export function cottageModel(company: Livery): THREE.Group {
 export function boatModel(company: Livery): THREE.Group {
   return once(`boat ${company}`, () => {
     const k = new Kit(), team = colorOf(company);
-    hull(k, 0.8, 0.4, 0.42, 0, 0.3, 0, team, -1);
-    k.box(0.5, 0.04, 1.0, 0, 0.18, 0, 0x7a4a26);
+    hull(k, 0.95, 0.52, 0.5, 0, 0.3, 0, shade(team, 1.15), -1);
+    for (const [q, w] of [[-0.55, 0.62], [-0.3, 0.86], [0, 0.94], [0.3, 0.86], [0.55, 0.62]]) k.box(w, 0.04, 0.28, 0, 0.12, q, 0x6b3a22);
+    for (const q of [-0.4, 0.35]) k.box(0.9, 0.05, 0.12, 0, 0.27, q, 0xa06c3a);
     k.tube(0.03, 0.04, 1.5, 0, 0.9, 0, 0x5f3b20, [0, 0, 0], 5);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.55, 0.03, 0, 0.45, 0.05, 0.22, 0.45, 0.75, 0, 1.55, 0.03, 0.22, 0.45, 0.75, 0, 0.45, 0.05], 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.62, 0.03, 0, 0.42, 0.05, 0.28, 0.42, 0.85, 0, 1.62, 0.03, 0.28, 0.42, 0.85, 0, 0.42, 0.05], 3));
     k.add(g, at(0, 0, 0), 0xd8d2c2);
     for (const z of [-0.3, 0.3]) k.ball(0.11, 0, 0.4, z, team, 1.3, false, 6);
-    return k.build();
+    const boat = k.build();
+    for (const m of boat.children) (m as THREE.Mesh).geometry.scale(1.4, 1.4, 1.4);
+    return boat;
   });
 }
 
-/** A stripped ship: ribs, a few strakes and a fallen mast. */
+/** A stripped ship: the shell of a hull with its ribs standing out of it, whole on the far side and broken down on the near one. */
 export function wreckModel(variant: number): THREE.Group {
   return once(`wreck ${variant}`, () => {
-    const k = new Kit(), r = scatter(variant + 9);
-    const len = 1.55, n = 11;
-    for (const side of [-1, 1])
-      for (let i = 0; i < n; i++) {
-        const u = (i / (n - 1)) * 2 - 1;
-        const w = 0.62 * Math.pow(1 - Math.abs(u) ** 2 * 0.97, 0.8);
-        const h = (side < 0 ? 0.75 : 0.4) + r(-0.08, 0.1);
-        k.box(0.07, h, 0.07, u * len, h / 2, side * w, 0x33201a, [side * 0.32, 0, 0]);
-        if (i === n - 1) continue;
-        const u2 = ((i + 1) / (n - 1)) * 2 - 1, w2 = 0.62 * Math.pow(1 - Math.abs(u2) ** 2 * 0.97, 0.8);
-        const yaw = -Math.atan2(side * (w2 - w), (u2 - u) * len);
-        const rows = side < 0 ? 4 : 2;
-        for (let j = 0; j < rows; j++)
-          if (r() > 0.12)
-            k.box((2 / (n - 1)) * len * 1.06, 0.11, 0.04, ((u + u2) / 2) * len, 0.09 + j * 0.14, side * ((w + w2) / 2 + j * 0.045), WOODY[Math.floor(r(0, 3))], [side * 0.32, yaw, 0]);
+    const k = new Kit(), r = scatter(variant * 31 + 9);
+    const LEN = 1.62, N = 16;
+    // A point on the shell: u runs from stern to bow, h is the height up the side, which leans out as it rises.
+    const point = (u: number, h: number, side: number, inside = 0): THREE.Vector3 => {
+      const w = 0.6 * Math.pow(Math.max(0, 1 - Math.abs(u) ** 2.2), 0.7);
+      const lean = 0.42 * Math.sqrt(Math.max(0, h) / 0.8) * (1 - Math.abs(u) ** 3);
+      return new THREE.Vector3(u * LEN * (1 + h * 0.1), h, side * Math.max(0, w + lean - inside));
+    };
+    const tall = (u: number, side: number) => (side < 0 ? 0.6 + 0.08 * u * u : 0.17 + 0.42 * Math.abs(u) ** 3);
+    const beam = (a: THREE.Vector3, b: THREE.Vector3, w: number, d: number, tone: number) => {
+      const mid = a.clone().add(b).multiplyScalar(0.5), way = b.clone().sub(a), long = way.length();
+      const m = new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()), new THREE.Vector3(1, 1, 1));
+      k.add(new THREE.BoxGeometry(w, long, d), m, tone);
+    };
+    const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, tone: number) => {
+      for (const t of [[a, b, c], [a, c, d], [a, c, b], [a, d, c]]) k.add(new THREE.BufferGeometry().setFromPoints(t), at(0, 0, 0), tone); // seen from both sides
+    };
+    for (const side of [-1, 1]) {
+      const rows = side < 0 ? 5 : 2;
+      for (let i = 0; i < N; i++) {
+        const u = (i / N) * 2 - 1, u2 = ((i + 1) / N) * 2 - 1;
+        for (let j = 0; j < rows; j++) {
+          if (r() < (j === rows - 1 ? 0.28 : 0.03)) continue; // sprung planks
+          const lo = j / rows + 0.02, hi = (j + 1) / rows, a = tall(u, side), b = tall(u2, side);
+          quad(point(u, a * lo, side), point(u2, b * lo, side), point(u2, b * hi, side), point(u, a * hi, side), shade(WOODY[(j + Math.floor(i / 4)) % 3], r(0.85, 1.15)));
+        }
       }
-    k.tube(0.05, 0.065, 1.5, 0.25, 0.3, 0.55, 0xb07a3d, [1.25, 0.2, 0.3], 7);
+      for (let i = 1; i < 11; i++) {
+        const u = (i / 11) * 2 - 1, top = tall(u, side) + r(0.09, 0.17);
+        for (let q = 0; q < 3; q++) beam(point(u, (top * q) / 3, side, 0.03), point(u, (top * (q + 1)) / 3 + 0.02, side, 0.02), 0.06, 0.06, 0x2c1b16);
+      }
+      // The rail along the top.
+      for (let i = 0; i < N; i++) {
+        const u = (i / N) * 2 - 1, u2 = ((i + 1) / N) * 2 - 1;
+        if (side < 0 || Math.abs(u + u2) > 0.9) beam(point(u, tall(u, side), side), point(u2, tall(u2, side), side), 0.05, 0.05, 0x6b4226);
+      }
+    }
+    // What is left of the bottom boards, running in under the far side.
+    for (let i = 1; i < N - 1; i++) {
+      const u = (i / N) * 2 - 1, u2 = ((i + 1) / N) * 2 - 1;
+      for (let j = 0; j < 2; j++) {
+        if (r() < 0.12 + j * 0.3) continue;
+        const inside = (h: number, v: number) => point(v, 0, -1).multiply(new THREE.Vector3(1, 1, 1 - h)).setY(0.05 - h * 0.05);
+        quad(inside(j * 0.28, u), inside(j * 0.28, u2), inside((j + 0.94) * 0.28, u2), inside((j + 0.94) * 0.28, u), shade(WOODY[(i + j) % 3], r(0.7, 0.95)));
+      }
+    }
+    for (const u of [-1, 1]) beam(point(u * 0.98, 0, 1), point(u * 1.03, 0.78, 1), 0.11, 0.11, 0x3a241a);
+    k.tube(0.055, 0.075, 1.7, 0.35, 0.3, 0.5, 0xa87038, [1.25, 0.2, 0.3], 7);
     return k.build();
   });
 }
-const WOODY = [0x74492c, 0x5f3a24, 0x855634];
+const WOODY = [0x6a4730, 0x573826, 0x7b5438];
 
 /** Logs roped together: what a trundler pushes, and what lies beside a wreck. */
 export function logsModel(): THREE.Group {
@@ -274,15 +323,19 @@ export function buildModel(type: BuildType, company: Livery): THREE.Group {
   const turret = once(`${type} turret ${company}`, () => {
     const k = new Kit(), side: [number, number, number] = [0, 0, -Math.PI / 2];
     if (type === 'swivel') {
-      k.tube(0.09, 0.13, 0.78, 0.2, 0.56, 0, 0xc98f4c, side, 9);
-      k.tube(0.115, 0.115, 0.08, 0.6, 0.56, 0, 0xa9713a, side, 9);
-      k.ball(0.12, -0.2, 0.56, 0, 0xa9713a);
+      k.tube(0.095, 0.14, 0.84, 0.22, 0.6, 0, 0xc98f4c, side, 10);
+      k.tube(0.125, 0.12, 0.09, 0.65, 0.6, 0, 0xa9713a, side, 10);
+      k.tube(0.07, 0.07, 0.02, 0.697, 0.6, 0, 0x1c1410, side, 8);
+      k.ball(0.14, -0.21, 0.6, 0, 0xa9713a);
     } else if (type === 'longtom') {
-      k.tube(0.12, 0.19, 1.35, 0.25, 0.5, 0, BARREL, side, 11);
-      k.tube(0.155, 0.155, 0.1, 0.92, 0.5, 0, shade(BARREL, 0.85), side, 11);
-      k.tube(0.1, 0.1, 0.02, 0.975, 0.5, 0, 0x14161c, side, 9);
-      k.ball(0.19, -0.44, 0.5, 0, BARREL);
-      k.box(0.1, 0.06, 0.5, -0.12, 0.62, 0, 0xc98f4c);
+      k.tube(0.14, 0.21, 1.5, 0.3, 0.53, 0, BARREL, side, 12);
+      k.tube(0.185, 0.175, 0.13, 1.03, 0.53, 0, shade(BARREL, 0.88), side, 12);
+      k.tube(0.12, 0.12, 0.02, 1.095, 0.53, 0, 0x14161c, side, 10);
+      for (const [x, q] of [[0.55, 0.178], [-0.05, 0.208]]) k.tube(q, q, 0.05, x, 0.53, 0, shade(BARREL, 0.8), side, 12);
+      k.ball(0.21, -0.46, 0.53, 0, BARREL);
+      k.ball(0.07, -0.68, 0.53, 0, shade(BARREL, 0.8), 1, false, 6);
+      k.box(0.11, 0.08, 0.52, -0.16, 0.73, 0, 0xc98f4c);
+      for (const z of [-0.23, 0.23]) k.box(0.09, 0.3, 0.06, -0.16, 0.58, z, 0xc98f4c);
     } else if (type === 'firepot') {
       const tip: [number, number, number] = [0, 0, -0.42];
       k.box(0.5, 0.12, 0.5, 0, 0.19, 0, 0x8a5a2c);
