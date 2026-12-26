@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "arena": "vite-node tools/arena.ts",
+    "arena": "vite build --ssr tools/arena.ts --outDir node_modules/.arena --logLevel error && node node_modules/.arena/arena.js",
     "playtest": "node tools/playtest.mjs",
     "desktop": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never"

@@ -1,9 +1,9 @@
-import { ECONOMY, MAPS, secs, TICKS } from './rules';
+import { BUILDS, ECONOMY, MAPS, secs, TICKS } from './rules';
 import type { Island, Player, Trundler } from './state';
 import type { World } from './world';
 
 /** Shortest walk between cells, as the cells after `from`; null if there is none. */
-export function walk(w: World, from: number, goal: (c: number) => boolean, team: number, trespass: boolean): number[] | null {
+export function walk(w: World, from: number, goal: (c: number) => boolean, team: number, trespass: boolean, shun?: Uint8Array): number[] | null {
   const came = new Map<number, number>([[from, -1]]);
   const queue = [from];
   for (let i = 0; i < queue.length; i++) {
@@ -15,7 +15,7 @@ export function walk(w: World, from: number, goal: (c: number) => boolean, team:
     }
     for (let d = 0; d < 4; d++) {
       const n = w.near(c, d);
-      if (n < 0 || came.has(n) || !open(w, n, team, trespass)) continue;
+      if (n < 0 || came.has(n) || shun?.[n] || !open(w, n, team, trespass)) continue;
       came.set(n, c);
       queue.push(n);
     }
@@ -74,6 +74,20 @@ function spawn(w: World, p: Player) {
   s.trundlers.push({ id: s.nextId++, owner: p.id, cell: door, next: -1, step: 0, path: [], load: 0, timer: 0, lost: 0, job: null });
 }
 
+/** Cells that rival Swivels cover. Trundlers will not set out along these, though they may be caught by a new gun. */
+function covered(w: World, team: number): Uint8Array | undefined {
+  if (!ECONOMY.wary) return undefined;
+  const s = w.state, out = new Uint8Array(s.tiles.length), reach = BUILDS.swivel.gun!.range, r = Math.ceil(reach);
+  for (const b of s.builds) {
+    if (!b || b.type !== 'swivel' || b.ammo <= 0 || b.readyAt > s.tick || w.team(b.owner) === team || !s.players[b.owner].alive) continue;
+    const x = w.x(b.cell), z = w.z(b.cell);
+    for (let k = Math.max(0, z - r); k <= Math.min(w.size - 1, z + r); k++)
+      for (let i = Math.max(0, x - r); i <= Math.min(w.size - 1, x + r); i++)
+        if (w.dist(b.cell, k * w.size + i) <= reach + 0.5) out[k * w.size + i] = 1;
+  }
+  return out;
+}
+
 function findJob(w: World, t: Trundler) {
   const s = w.state, team = w.team(t.owner);
   const claimed = new Set<number>();
@@ -83,7 +97,8 @@ function findJob(w: World, t: Trundler) {
     if (o.job.kind === 'scrap') claimed.add(o.job.cell);
     else if (o.owner === t.owner) crew.set(o.job.island, (crew.get(o.job.island) ?? 0) + 1);
   }
-  const scrapPath = walk(w, t.cell, c => s.scrap[c] > 0 && !claimed.has(c), team, true);
+  const shun = covered(w, team);
+  const scrapPath = walk(w, t.cell, c => s.scrap[c] > 0 && !claimed.has(c), team, true, shun);
   if (scrapPath) {
     t.job = { kind: 'scrap', cell: scrapPath.at(-1) ?? t.cell };
     t.path = scrapPath;
@@ -93,7 +108,7 @@ function findJob(w: World, t: Trundler) {
   for (const i of wrecksInReach(w, t.owner)) {
     const n = crew.get(i.id) ?? 0;
     if (n >= crewFor(i)) continue;
-    const path = walk(w, t.cell, c => c === i.wreck!.cell, team, false);
+    const path = walk(w, t.cell, c => c === i.wreck!.cell, team, false, shun);
     if (path && path.length < bestLen) { best = path; bestLen = path.length; island = i.id; }
   }
   if (best) {
@@ -160,5 +175,8 @@ function move(w: World, t: Trundler) {
     return;
   }
   findJob(w, t);
-  if (!t.job) t.timer = secs(1);
+  if (t.job) return;
+  // Nothing safe to do: go home and wait there, rather than stand about on the bridge.
+  t.timer = secs(1);
+  if (w.homeOf(t.cell) !== t.owner) t.path = walk(w, t.cell, c => w.homeOf(c) === t.owner, team, true) ?? [];
 }

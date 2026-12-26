@@ -2,7 +2,7 @@ import { scatterMap } from './map';
 import { LIFTS, VARIANTS } from './pieces';
 import { next, weighted } from './rng';
 import {
-  BUILDS, COMPANIES, ECONOMY, HALL, LAY, PIECES, SUPPLY, TILE, WIND, secs,
+  BUILDS, COMPANIES, ECONOMY, HALL, LAND, LAY, PIECES, SUPPLY, TILE, WIND, secs,
   type BuildType, type CompanyId, type MapStyle, type PieceType,
 } from './rules';
 import type { Build, Command, GameMap, Limits, Piece, Player, SimEvent, State, Tile, Twist } from './state';
@@ -32,9 +32,11 @@ export class World {
   private fromHome: Uint8Array[] = [];
   private stale = true;
   readonly size: number;
+  private readonly beside: Int32Array;
 
   constructor(public state: State) {
     this.size = state.map.size;
+    this.beside = neighbours(this.size);
     this.refresh();
   }
 
@@ -82,10 +84,7 @@ export class World {
   z = (cell: number) => Math.floor(cell / this.size);
 
   /** The neighbouring cell in a direction, or -1 off the edge. */
-  near(cell: number, d: number): number {
-    const x = this.x(cell) + DX[d], z = this.z(cell) + DZ[d];
-    return x < 0 || z < 0 || x >= this.size || z >= this.size ? -1 : z * this.size + x;
-  }
+  near = (cell: number, d: number): number => this.beside[cell * 4 + d];
 
   dist(a: number, b: number): number {
     const dx = this.x(a) - this.x(b), dz = this.z(a) - this.z(b);
@@ -252,6 +251,7 @@ export class World {
     if (!this.supply[team][cell] || (s.map.ground[cell] < 0 && !this.tile(cell))) return 'Must be on your own bridge or an island you have reached';
     if (s.builds[cell]) return 'Something is already there';
     if (s.map.solid.includes(cell)) return 'No room here';
+    if (BUILDS[type].gun && this.crowded(team, cell)) return `An island away from home holds ${LAND.guns} of your guns`;
     const t = s.tiles[cell];
     if (t) {
       if (t.fire >= 0) return 'It is on fire';
@@ -259,6 +259,15 @@ export class World {
       if (BUILDS[type].gun && !this.freeSlot(t.piece)) return 'This piece holds no more guns';
     }
     return null;
+  }
+
+  /** Has this team as many guns on an island as may stand there? */
+  private crowded(team: number, cell: number): boolean {
+    const { map, builds } = this.state, island = map.ground[cell];
+    if (island < 0 || map.islands[island].home >= 0) return false;
+    let guns = 0;
+    for (const b of builds) if (b && map.ground[b.cell] === island && BUILDS[b.type].gun && this.team(b.owner) === team) guns++;
+    return guns >= LAND.guns;
   }
 
   freeSlot(piece: number): boolean {
@@ -400,7 +409,7 @@ export class World {
   hurtHall(player: number, amount: number) {
     const p = this.state.players[player];
     if (!p.alive) return;
-    p.hall = Math.max(0, p.hall - amount * (this.dew ? HALL.dew : 1));
+    p.hall = Math.max(0, p.hall - amount * (this.dew ? HALL.dew : this.dry ? HALL.dry : 1));
     this.events.push({ e: 'hallhit', player, hp: p.hall });
   }
 
@@ -412,7 +421,9 @@ export class World {
     s.tick++;
     for (const p of s.players) {
       if (!p.alive) continue;
-      const trickle = secs(p.limits.trickle ?? ECONOMY.trickle);
+      const busy = s.trundlers.some(t => t.owner === p.id && (t.job || t.load));
+      const share = Math.min(busy ? 1 : ECONOMY.idle, 1 - (1 - p.hall / p.full) * (1 - ECONOMY.plight));
+      const trickle = secs((p.limits.trickle ?? ECONOMY.trickle) * share);
       if (trickle && s.tick % trickle === 0) p.timber++;
       for (const h of p.hand) if (!h.piece && s.tick >= h.dealAt) h.piece = this.deal(p);
     }
@@ -495,6 +506,18 @@ export class World {
     this.events = [];
     return out;
   }
+}
+
+/** The four cells beside each cell, or -1 off the edge. Looked up so often that it is worked out once. */
+function neighbours(size: number): Int32Array {
+  const out = new Int32Array(size * size * 4);
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++)
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], nz = z + DZ[d];
+        out[(z * size + x) * 4 + d] = nx < 0 || nz < 0 || nx >= size || nz >= size ? -1 : nz * size + nx;
+      }
+  return out;
 }
 
 /** A short fingerprint of a match, to check that two machines agree. */
