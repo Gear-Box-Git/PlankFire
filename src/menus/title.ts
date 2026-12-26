@@ -1,4 +1,5 @@
 import pkg from '../../package.json';
+import { desktop } from '../game/screen';
 import { playable, saves } from '../game/saves';
 import { el } from '../ui/hud';
 import { clock } from './ended';
@@ -7,8 +8,6 @@ import type { Screen } from './menus';
 import { MODES } from './modes';
 import { options } from './options';
 import { savedBattles } from './saving';
-
-const desktop = navigator.userAgent.includes('Electron');
 
 /** The main menu. */
 export const title: Screen = (s, m) => {
@@ -28,6 +27,6 @@ export const title: Screen = (s, m) => {
   });
   if (kept.length) s.append(m.button('Saved battles', () => m.open(savedBattles), 'wide'));
   s.append(m.button('How to play', () => m.open(howTo), 'wide'), m.button('Settings', () => m.open(options), 'wide'));
-  if (desktop) s.append(m.button('Quit', () => window.close(), 'wide'));
+  if (desktop) s.append(m.button('Quit', () => desktop!.quit(), 'wide'));
   s.append(el('div', 'version', `Early version ${pkg.version}`));
 };

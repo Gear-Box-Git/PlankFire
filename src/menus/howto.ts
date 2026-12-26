@@ -1,3 +1,4 @@
+import { kbd, type Action } from '../game/keys';
 import { BUILDS, PIECES, type PieceType } from '../sim/rules';
 import { BUILD_ORDER, el } from '../ui/hud';
 import type { Screen } from './menus';
@@ -5,9 +6,9 @@ import type { Screen } from './menus';
 export const howTo: Screen = (s, m) => {
   s.classList.add('broad');
   s.append(el('h2', '', 'How to play'), el('p', '', 'Lay bridges to reach shipwrecks for timber. Plant guns on your bridges and islands. They fire by themselves. Take the rival hall from 100 to 0 to win.'));
-  s.append(el('table', '', BUILD_ORDER.map((b, i) => `<tr><th>${BUILDS[b].name}</th><td>${BUILDS[b].cost}</td><td>${BUILDS[b].blurb} Beaten by ${BUILDS[b].beatenBy}.</td><td><kbd>${i + 4}</kbd></td></tr>`).join('')));
+  s.append(el('table', '', BUILD_ORDER.map((b, i) => `<tr><th>${BUILDS[b].name}</th><td>${BUILDS[b].cost}</td><td>${BUILDS[b].blurb} Beaten by ${BUILDS[b].beatenBy}.</td><td>${kbd(`build${i + 1}` as Action)}</td></tr>`).join('')));
   s.append(el('p', '', `Every span costs 1 timber. ${(Object.keys(PIECES) as PieceType[]).map(p => `<b>${PIECES[p].name}</b>: ${PIECES[p].blurb}`).join(' ')}`));
-  s.append(el('p', '', 'Fire takes the next plank every 3 seconds. Cut ahead of it with the Axe <kbd>X</kbd>, lift a drawbridge, or keep a Pump close. After 12 minutes a dry wind doubles its speed. Hall roofs are damp for the first 4 minutes and take half harm.'));
-  s.append(el('p', '', '<kbd>1</kbd> to <kbd>3</kbd> pick a span, <kbd>R</kbd> turns it, <kbd>T</kbd> takes the torch, right-click puts a tool away. Drag or <kbd>W A S D</kbd> to look around, wheel to zoom, <kbd>Space</kbd> to pause, <kbd>F</kbd> for speed, <kbd>H</kbd> to go home.'));
+  s.append(el('p', '', `Fire takes the next plank every 3 seconds. Cut ahead of it with the Axe ${kbd('axe')}, lift a drawbridge, or keep a Pump close. After 12 minutes a dry wind doubles its speed. Hall roofs are damp for the first 4 minutes and take half harm.`));
+  s.append(el('p', '', `${kbd('span1')} ${kbd('span2')} ${kbd('span3')} pick a span, ${kbd('turn')} turns it, ${kbd('torch')} takes the torch, right-click puts a tool away. Drag or ${kbd('up')} ${kbd('left')} ${kbd('down')} ${kbd('right')} to look around, wheel to zoom, <kbd>Space</kbd> to pause, ${kbd('speed')} for speed, ${kbd('home')} to go home. All of these can be changed in the settings.`));
   s.append(m.row(m.backButton()));
 };

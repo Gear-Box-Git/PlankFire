@@ -6,6 +6,7 @@ import './ui/style.css';
 import { Sound } from './audio/sound';
 import { Battle, type BattlePlan } from './game/battle';
 import { dropAuto, type SavedBattle } from './game/saves';
+import { desktop } from './game/screen';
 import { settings, whenSettingsChange } from './game/settings';
 import { ended } from './menus/ended';
 import { Menus } from './menus/menus';
@@ -74,9 +75,13 @@ whenSettingsChange(() => {
   sound.volume = settings.volume;
   sound.music = settings.music;
   sound.levels();
+  view.steady = !settings.shake;
+  ui.classList.toggle('steady', !settings.shake);
+  ui.style.setProperty('zoom', String(settings.size));
   if (view.pixel !== settings.pixel) { view.pixel = settings.pixel; fit(); }
 });
 fit();
+if (desktop && settings.full) desktop.fullScreen(true);
 
 // ---- the loop ----
 

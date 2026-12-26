@@ -43,6 +43,7 @@ export class Menus {
   private pile: Screen[] = [];
   private cover: HTMLElement | null = null;
   private leave: (() => void)[] = [];
+  private grabbed: ((e: KeyboardEvent | null) => void) | null = null;
 
   constructor(private root: HTMLElement, readonly host: Host, private title: Screen) {
     addEventListener('keydown', e => { if (this.cover) this.key(e); }, true);
@@ -86,10 +87,14 @@ export class Menus {
     this.host.start(save.battle.plan, save.auto ? save.battle : { ...save.battle, id: newId() });
   }
 
+  /** Hand the next key press to `f` instead of the menu; null if the screen goes away first. */
+  grab(f: (e: KeyboardEvent | null) => void) { const was = this.grabbed; this.grabbed = f; was?.(null); }
+
   /** Call `f` when the screen being built goes away or is rebuilt: to hang up a call, stop a timer. */
   onLeave(f: () => void) { this.leave.push(f); }
 
   private draw() {
+    this.grabbed = null;
     for (const f of this.leave.splice(0)) f();
     this.cover?.remove();
     this.cover = null;
@@ -109,6 +114,15 @@ export class Menus {
   private stops = () => [...this.cover!.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')];
 
   private key(e: KeyboardEvent) {
+    if (this.grabbed) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return;
+      const f = this.grabbed;
+      this.grabbed = null;
+      f(e);
+      return;
+    }
     const typing = e.target instanceof HTMLInputElement;
     // A key held down must not run on through whatever opens next.
     if (e.repeat && !typing && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
