@@ -1,6 +1,6 @@
 import type { SimEvent } from '../sim/state';
 import type { World } from '../sim/world';
-import { kbd, type Action } from './keys';
+import { keyed } from './keys';
 import { saveSettings, settings } from './settings';
 
 /** `{axe}` in a text becomes the key for that action: see keys.ts. */
@@ -32,7 +32,7 @@ export class Coach {
   private show(title: string, text: string) {
     this.box.hidden = false;
     this.box.classList.add('live');
-    this.box.innerHTML = `<b>${title}</b>${text.replace(/\{(\w+)\}/g, (_, a) => kbd(a as Action))}<br>`;
+    this.box.innerHTML = `<b>${title}</b>${keyed(text)}<br>`;
     const skip = document.createElement('button');
     skip.textContent = 'Hide tips';
     skip.onclick = () => { this.quiet = true; this.box.hidden = true; settings.taught = true; saveSettings(); };

@@ -4,6 +4,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import './ui/style.css';
 import { Sound } from './audio/sound';
+import { MISSIONS, planFor } from './campaign/missions';
 import { Battle, type BattlePlan } from './game/battle';
 import { dropAuto, type SavedBattle } from './game/saves';
 import { desktop } from './game/screen';
@@ -103,6 +104,6 @@ requestAnimationFrame(loop);
 Object.assign(window, {
   plankfire: {
     get battle() { return battle; },
-    view, start, menus, hold: (on: boolean) => (held = on),
+    view, start, menus, missions: MISSIONS, planFor, hold: (on: boolean) => (held = on),
   },
 });
