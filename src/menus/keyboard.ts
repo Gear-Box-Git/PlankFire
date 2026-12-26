@@ -1,6 +1,6 @@
 import { ACTIONS, bind, keyOf, label, type Action } from '../game/keys';
 import { saveSettings, settings } from '../game/settings';
-import { el } from '../ui/hud';
+import { BUILD_ORDER, el } from '../ui/hud';
 import { heading, type Screen } from './menus';
 
 /** Choose the keys. Click one, then press the key it should be. */
@@ -13,12 +13,11 @@ export const keyboard: Screen = (s, m) => {
     // The battle under the menu shows its keys too.
     document.querySelectorAll<HTMLElement>('[data-key]').forEach(e => (e.textContent = label(e.dataset.key as Action)));
   };
-  const names = Object.keys(ACTIONS) as Action[];
+  const names = (Object.keys(ACTIONS) as Action[]).filter(a => !a.startsWith('build') || BUILD_ORDER[Number(a[5]) - 1]);
   const buttons = names.map(a => {
     const line = el('label'), text = el('span');
     text.textContent = ACTIONS[a][1];
     const b = m.button('', () => {
-      b.textContent = 'Press a key';
       m.grab(e => {
         const k = e && keyOf(e);
         if (k && k !== 'escape') {
@@ -27,6 +26,7 @@ export const keyboard: Screen = (s, m) => {
         }
         paint();
       });
+      b.textContent = 'Press a key';
     });
     line.append(text, b);
     grid.append(line);
@@ -35,6 +35,6 @@ export const keyboard: Screen = (s, m) => {
   paint();
   s.append(heading('Keys'), note, grid, m.row(
     m.backButton(),
-    m.button('Put the usual keys back', () => { settings.keys = {}; saveSettings(); paint(); note.textContent = 'The usual keys are back.'; }),
+    m.button('Put the usual keys back', () => { m.ungrab(); settings.keys = {}; saveSettings(); paint(); note.textContent = 'The usual keys are back.'; }),
   ));
 };

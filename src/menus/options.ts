@@ -14,7 +14,13 @@ export const options: Screen = (s, m) => {
     m.pick('Pixels', [[1, 'Fine'], [2, 'Classic'], [3, 'Chunky']], () => settings.pixel, v => change(() => (settings.pixel = v))),
     m.pick('Size of text and buttons', [[0.85, 'Small'], [1, 'Usual'], [1.2, 'Large']], () => settings.size, v => change(() => (settings.size = v))),
   );
-  if (canFill) s.append(m.pick('Full screen', onOff, isFull, v => { settings.full = v; saveSettings(); void fill(v); }));
+  if (canFill) {
+    const full = m.pick('Full screen', onOff, isFull, v => { settings.full = v; saveSettings(); void fill(v); });
+    const look = () => full.dispatchEvent(new Event('repaint')); // it changes a moment later, or by F11
+    for (const e of ['fullscreenchange', 'resize']) addEventListener(e, look);
+    m.onLeave(() => { for (const e of ['fullscreenchange', 'resize']) removeEventListener(e, look); });
+    s.append(full);
+  }
   s.append(
     m.pick('Scrolling', [[0.6, 'Slow'], [1, 'Medium'], [1.7, 'Fast']], () => settings.scroll, v => change(() => (settings.scroll = v))),
     m.pick('Scroll at the edge of the screen', onOff, () => settings.edge, v => change(() => (settings.edge = v))),

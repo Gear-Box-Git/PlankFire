@@ -90,6 +90,9 @@ export class Menus {
   /** Hand the next key press to `f` instead of the menu; null if the screen goes away first. */
   grab(f: (e: KeyboardEvent | null) => void) { const was = this.grabbed; this.grabbed = f; was?.(null); }
 
+  /** Stop waiting for that key. */
+  ungrab() { const was = this.grabbed; this.grabbed = null; was?.(null); }
+
   /** Call `f` when the screen being built goes away or is rebuilt: to hang up a call, stop a timer. */
   onLeave(f: () => void) { this.leave.push(f); }
 
@@ -99,7 +102,6 @@ export class Menus {
     this.cover?.remove();
     this.cover = null;
     const screen = this.pile.at(-1);
-    this.host.battle().covered = !!screen;
     if (!screen) return;
     const cover = el('div', this.atHome ? 'cover title' : 'cover'), sheet = el('div', 'sheet');
     this.cover = cover;
@@ -157,13 +159,14 @@ export class Menus {
   /** The usual way out of a screen. */
   backButton(text = 'Back') { return this.button(text, () => this.back()); }
 
-  /** A heading over a line of choices, one of which is on. `note` explains the choice below it. */
+  /** A heading over a line of choices, one of which is on. `note` explains the choice below it. Send it a `repaint` event if the choice changes elsewhere. */
   pick<T extends string | number | boolean>(label: string, options: readonly (readonly [T, string])[], now: () => T, set: (v: T) => void, note?: (v: T) => string) {
     const box = el('div', 'pick'), blurb = el('p');
     const paint = () => {
       buttons.forEach((b, i) => { const on = options[i][0] === now(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       if (note) blurb.textContent = note(now());
     };
+    box.addEventListener('repaint', paint);
     const buttons = options.map(([v, text]) => this.button(text, () => { set(v); paint(); }));
     const head = el('h3');
     head.textContent = label;
