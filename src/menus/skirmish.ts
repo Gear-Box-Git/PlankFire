@@ -25,6 +25,6 @@ export const skirmish: Mode = {
       m.start({ mode: 'skirmish', seed, style: choice.map === 'any' ? undefined : choice.map, seats: seatsFor(choice.lineup, choice.company, choice.level, seed), coach: !settings.taught });
     }, 'big');
     go.dataset.first = '';
-    s.append(go, m.row(m.backButton()));
+    s.append(m.row(m.backButton(), go));
   },
 };

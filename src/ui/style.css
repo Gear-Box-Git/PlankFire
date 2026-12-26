@@ -69,6 +69,7 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 
 .steady .hall.hit { animation: none; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-items: start; } .columns > h2, .columns > .row:last-child { grid-column: 1 / -1; } .columns > .row:last-child { margin-bottom: 0; }
+.sheet.columns label { grid-template-columns: 110px 1fr; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 26px; margin-bottom: 14px; }
 .sheet .keys label { grid-template-columns: 1fr 112px; margin: 0; } .keys button { padding: 3px 6px; }
 
@@ -90,3 +91,7 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 .missions button small { display: block; font-weight: 400; font-size: 15px; } .missions .won { border-left: 8px solid #7f9a3a; } .missions .next { background: #7c2a1f; } .missions h3 { grid-column: 1 / -1; margin: 8px 0 0; }
 .said { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; margin: 12px 0; } .said svg { width: 64px; border: 2px solid var(--brass); display: block; } .said strong { display: block; font: 700 20px/1.1 Grenze, serif; }
 @container (max-width: 700px) { .missions { grid-template-columns: 1fr; } }
+
+/* On a short screen the sheet scrolls, but the way on and the way back stay in sight. */
+.sheet > .row:last-child { position: sticky; bottom: 0; background: var(--plank); margin: 8px 0 -14px; padding: 8px 0 14px; z-index: 1; }
+.sheet .row .big { flex: 1; width: auto; margin: 0; }
