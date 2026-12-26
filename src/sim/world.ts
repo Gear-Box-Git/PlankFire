@@ -1,0 +1,407 @@
+import { scatterMap } from './map';
+import { LIFTS, VARIANTS } from './pieces';
+import { next, weighted } from './rng';
+import {
+  BUILDS, COMPANIES, ECONOMY, HALL, LAY, PIECES, SUPPLY, TILE, WIND, secs,
+  type BuildType, type CompanyId, type PieceType,
+} from './rules';
+import type { Build, Command, GameMap, Player, SimEvent, State, Tile } from './state';
+import { DX, DZ } from './state';
+import { stepFire, ignite } from './fire';
+import { stepGuns, destroyBuild } from './guns';
+import { stepTrundlers } from './trundlers';
+
+export interface Setup {
+  seed: number;
+  players: { company: CompanyId; team?: number }[];
+  map?: GameMap;
+}
+
+/**
+ * A running match: the plain state, plus lookups that can always be rebuilt from it.
+ * The only way in is `issue` (commands) and `step` (one tick); the only way out is `state` and `events`.
+ */
+export class World {
+  events: SimEvent[] = [];
+  private reachable: Uint8Array[] = [];
+  private stale = true;
+  readonly size: number;
+
+  constructor(public state: State) {
+    this.size = state.map.size;
+    this.refresh();
+  }
+
+  static create(setup: Setup): World {
+    const rng = { s: setup.seed | 0 };
+    const map = setup.map ?? scatterMap(rng);
+    const n = map.size * map.size;
+    const players: Player[] = setup.players.map((p, id) => ({
+      id, team: p.team ?? id, company: p.company, timber: ECONOMY.start, hall: HALL.hp, alive: true,
+      hand: Array.from({ length: LAY.handSize }, () => ({ piece: null, dealAt: 0 })),
+      spawnAt: 0,
+      stats: { laid: 0, built: 0, hauled: 0, lost: 0, burnt: 0 },
+    }));
+    const state: State = {
+      tick: 0, rng, nextId: 1, map, players,
+      tiles: new Array(n).fill(null), builds: new Array(n).fill(null), scrap: new Array(n).fill(0),
+      pieces: {}, trundlers: [], shots: [], winner: -1,
+    };
+    const w = new World(state);
+    for (const p of players) {
+      for (const slot of p.hand) slot.piece = w.deal(p);
+      p.hand[0].piece = 'straight'; // nobody opens with nothing but corners
+    }
+    return w;
+  }
+
+  // ---- lookups ----
+
+  /** Per team: 1 where the hall can reach by its own bridges and islands. Always up to date. */
+  get supply(): Uint8Array[] {
+    if (this.stale) this.refresh();
+    return this.reachable;
+  }
+
+  x = (cell: number) => cell % this.size;
+  z = (cell: number) => Math.floor(cell / this.size);
+
+  /** The neighbouring cell in a direction, or -1 off the edge. */
+  near(cell: number, d: number): number {
+    const x = this.x(cell) + DX[d], z = this.z(cell) + DZ[d];
+    return x < 0 || z < 0 || x >= this.size || z >= this.size ? -1 : z * this.size + x;
+  }
+
+  dist(a: number, b: number): number {
+    const dx = this.x(a) - this.x(b), dz = this.z(a) - this.z(b);
+    return Math.sqrt(dx * dx + dz * dz);
+  }
+
+  team = (player: number) => this.state.players[player].team;
+  hostile = (a: number, b: number) => this.team(a) !== this.team(b);
+  get dry() { return this.state.tick >= secs(WIND.dryAt); }
+
+  /** A finished tile that is down flat, or null. */
+  tile(cell: number): Tile | null {
+    const t = this.state.tiles[cell];
+    return t && t.liveAt <= this.state.tick && !this.raised(t) ? t : null;
+  }
+
+  raised = (t: Tile) => t.lifts && this.state.pieces[t.piece].raised;
+
+  /** Whose home island a cell is on, or -1. */
+  homeOf(cell: number): number {
+    const g = this.state.map.ground[cell];
+    return g < 0 ? -1 : this.state.map.islands[g].home;
+  }
+
+  /** Whose hall stands on a cell, or -1. */
+  hallAt(cell: number): number {
+    const p = this.homeOf(cell);
+    return p >= 0 && this.state.players[p]?.alive && this.state.map.halls[p].cells.includes(cell) ? p : -1;
+  }
+
+  /** Can this team's people and supplies use a cell? */
+  ours(cell: number, team: number): boolean {
+    if (this.state.map.ground[cell] >= 0) {
+      const h = this.homeOf(cell);
+      return h < 0 || this.team(h) === team;
+    }
+    const t = this.tile(cell);
+    return !!t && this.team(t.owner) === team;
+  }
+
+  /** Call after anything that changes which cells connect. */
+  markStale() { this.stale = true; }
+
+  refresh() {
+    this.stale = false;
+    const teams = Math.max(...this.state.players.map(p => p.team)) + 1;
+    this.reachable = Array.from({ length: teams }, () => new Uint8Array(this.size * this.size));
+    for (const p of this.state.players) {
+      if (!p.alive) continue;
+      const seen = this.reachable[p.team];
+      const queue = this.state.map.halls[p.id].cells.filter(c => !seen[c]);
+      for (const c of queue) seen[c] = 1;
+      for (let i = 0; i < queue.length; i++)
+        for (let d = 0; d < 4; d++) {
+          const c = this.near(queue[i], d);
+          if (c < 0 || seen[c] || !this.ours(c, p.team)) continue;
+          seen[c] = 1;
+          queue.push(c);
+        }
+    }
+    for (const b of this.state.builds) {
+      if (!b) continue;
+      const was = b.supplied;
+      b.supplied = this.isSupplied(b);
+      if (was && !b.supplied && BUILDS[b.type].gun) this.events.push({ e: 'cutoff', cell: b.cell, owner: b.owner });
+    }
+  }
+
+  private isSupplied(b: Build): boolean {
+    const team = this.team(b.owner);
+    if (this.reachable[team][b.cell]) return true;
+    if (!BUILDS[b.type].gun) return false;
+    return this.state.builds.some(m =>
+      m && m.type === 'magazine' && m.readyAt <= this.state.tick && this.team(m.owner) === team &&
+      this.dist(m.cell, b.cell) <= SUPPLY.magazineRange);
+  }
+
+  // ---- what a player may do (used by commands, the ghost preview and the computer) ----
+
+  /**
+   * Cells a span would cover, or null if it cannot go there. Parts that come down on an island or on
+   * your own planks simply rest there and are left out, so a gap of any length can be closed.
+   */
+  canLay(player: number, type: PieceType, variant: number, anchor: number): number[] | null {
+    const v = VARIANTS[type][variant];
+    if (!v || anchor < 0) return null;
+    const { map, tiles } = this.state;
+    const ax = this.x(anchor), az = this.z(anchor);
+    const team = this.team(player);
+    if (map.ground[anchor] >= 0 || tiles[anchor]) return null;
+    const cells: number[] = [];
+    for (const [ox, oz] of v.cells) {
+      const x = ax + ox, z = az + oz;
+      if (x < 0 || z < 0 || x >= this.size || z >= this.size) return null;
+      const c = z * this.size + x;
+      const t = tiles[c];
+      if (t && this.team(t.owner) !== team) return null;
+      if (!t && map.ground[c] < 0) cells.push(c);
+    }
+    // A drawbridge that could never lift is no drawbridge.
+    if (type === 'draw' && !this.lifting(v.cells, ax, az).some(c => cells.includes(c))) return null;
+    for (let d = 0; d < 4; d++) {
+      const n = this.near(anchor, d);
+      if (n < 0 || !this.supply[team][n]) continue;
+      const t = tiles[n];
+      if (t && t.fire >= 0) continue;
+      return cells;
+    }
+    return null;
+  }
+
+  /** The cells of a drawbridge that lift: always its middle, whatever parts of it rest on something. */
+  private lifting = (cells: readonly (readonly [number, number])[], ax: number, az: number) =>
+    LIFTS.map(i => (az + cells[i][1]) * this.size + ax + cells[i][0]);
+
+  /** Why a build cannot go on a cell, or null if it can. */
+  whyNotBuild(player: number, type: BuildType, cell: number): string | null {
+    const s = this.state, team = this.team(player);
+    if (s.players[player].timber < BUILDS[type].cost) return `Needs ${BUILDS[type].cost} timber`;
+    return this.whyNotSite(team, type, cell);
+  }
+
+  whyNotSite(team: number, type: BuildType, cell: number): string | null {
+    const s = this.state;
+    if (!this.supply[team][cell] || (s.map.ground[cell] < 0 && !this.tile(cell))) return 'Must be on your own bridge or an island you have reached';
+    if (s.builds[cell]) return 'Something is already there';
+    if (s.map.solid.includes(cell)) return 'No room here';
+    const t = s.tiles[cell];
+    if (t) {
+      if (t.fire >= 0) return 'It is on fire';
+      if (t.lifts) return 'Not on the lifting part';
+      if (BUILDS[type].gun && !this.freeSlot(t.piece)) return 'This piece holds no more guns';
+    }
+    return null;
+  }
+
+  freeSlot(piece: number): boolean {
+    const p = this.state.pieces[piece];
+    let guns = 0;
+    for (const c of p.cells) {
+      const b = this.state.builds[c];
+      if (b && this.state.tiles[c]?.piece === piece && BUILDS[b.type].gun) guns++;
+    }
+    return guns < p.slots;
+  }
+
+  // ---- commands ----
+
+  /** Carry out an order. Returns false, and changes nothing, if it is not allowed. */
+  issue(player: number, cmd: Command): boolean {
+    const s = this.state, p = s.players[player];
+    if (!p?.alive || s.winner >= 0 || typeof cmd !== 'object' || !cmd) return false;
+    if ('slot' in cmd && !Number.isInteger(cmd.slot)) return false;
+    if ('variant' in cmd && !Number.isInteger(cmd.variant)) return false;
+    const cell = 'cell' in cmd ? cmd.cell : 0;
+    if (!Number.isInteger(cell) || cell < 0 || cell >= s.tiles.length) return false;
+
+    switch (cmd.do) {
+      case 'lay': {
+        const slot = p.hand[cmd.slot];
+        if (!slot?.piece || p.timber < LAY.cost) return false;
+        const type = slot.piece;
+        const cells = this.canLay(player, type, cmd.variant, cell);
+        if (!cells) return false;
+        p.timber -= LAY.cost;
+        p.stats.laid++;
+        const iron = type === 'iron';
+        const id = s.nextId++;
+        const slots = iron ? COMPANIES[p.company].ironSlots : PIECES[type].slots;
+        const lifts = type === 'draw' ? this.lifting(VARIANTS.draw[cmd.variant].cells, this.x(cell), this.z(cell)) : [];
+        s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
+        cells.forEach((c, i) => {
+          s.tiles[c] = {
+            iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank,
+            liveAt: s.tick + secs(LAY.perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
+            lifts: lifts.includes(c),
+          };
+        });
+        slot.piece = null;
+        slot.dealAt = s.tick + secs(LAY.perTile * cells.length);
+        this.events.push({ e: 'lay', cells, owner: player, iron });
+        return true;
+      }
+      case 'discard': {
+        const slot = p.hand[cmd.slot];
+        if (!slot?.piece || p.timber < LAY.discardCost) return false;
+        p.timber -= LAY.discardCost;
+        slot.piece = this.deal(p, slot.piece);
+        return true;
+      }
+      case 'build': {
+        const rule = Object.hasOwn(BUILDS, cmd.type) ? BUILDS[cmd.type] : null;
+        if (!rule || ![0, 1, 2, 3].includes(cmd.dir) || this.whyNotBuild(player, cmd.type, cell)) return false;
+        p.timber -= rule.cost;
+        p.stats.built++;
+        s.builds[cell] = {
+          id: s.nextId++, type: cmd.type, owner: player, cell, dir: cmd.dir, hp: rule.hp,
+          readyAt: s.tick + secs(rule.time), reload: 0, ammo: SUPPLY.reserve, supplied: true, aim: -1,
+        };
+        this.events.push({ e: 'build', cell, type: cmd.type, owner: player });
+        return true;
+      }
+      case 'axe': {
+        const b = s.builds[cell];
+        if (b) {
+          if (b.owner !== player) return false;
+          destroyBuild(this, b, true);
+          return true;
+        }
+        const t = s.tiles[cell];
+        if (!t || t.owner !== player || t.liveAt > s.tick) return false;
+        this.dropTile(cell);
+        return true;
+      }
+      case 'torch': {
+        const t = this.tile(cell);
+        if (!t || t.owner !== player || t.iron || t.fire >= 0) return false;
+        t.wetUntil = 0;
+        ignite(this, cell, player);
+        return true;
+      }
+      case 'lift': {
+        const t = s.tiles[cell];
+        const piece = t && s.pieces[t.piece];
+        if (!t || !piece || piece.type !== 'draw' || t.owner !== player || t.liveAt > s.tick) return false;
+        const span = piece.cells.filter(c => s.tiles[c]?.piece === piece.id && s.tiles[c]!.lifts);
+        if (!span.length || span.some(c => s.tiles[c]!.liveAt > s.tick || s.tiles[c]!.fire >= 0)) return false;
+        piece.raised = !piece.raised;
+        this.markStale();
+        this.events.push({ e: 'lift', cell, raised: piece.raised });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Deal a piece, never the one just thrown away. */
+  private deal(p: Player, not?: PieceType): PieceType {
+    const weights = {} as Record<PieceType, number>;
+    for (const k of Object.keys(PIECES) as PieceType[])
+      weights[k] = k === not ? 0 : PIECES[k].weight * (k === 'iron' ? COMPANIES[p.company].ironWeight : 1);
+    return weighted(this.state.rng, weights);
+  }
+
+  /** A tile breaks and falls, with everything on it. */
+  dropTile(cell: number) {
+    const s = this.state, t = s.tiles[cell];
+    if (!t) return;
+    const b = s.builds[cell];
+    s.tiles[cell] = null;
+    if (b) destroyBuild(this, b, false);
+    s.scrap[cell] = 0;
+    s.players[t.owner].stats.lost++;
+    if (s.pieces[t.piece].cells.every(c => s.tiles[c]?.piece !== t.piece)) delete s.pieces[t.piece];
+    this.markStale();
+    this.events.push({ e: 'fall', cell, owner: t.owner, iron: t.iron });
+  }
+
+  /** Morning dew: thatch and tar are slow to catch in the opening minutes. */
+  get dew() { return this.state.tick < secs(HALL.dewUntil); }
+
+  hurtHall(player: number, amount: number) {
+    const p = this.state.players[player];
+    if (!p.alive) return;
+    p.hall = Math.max(0, p.hall - amount * (this.dew ? HALL.dew : 1));
+    this.events.push({ e: 'hallhit', player, hp: p.hall });
+  }
+
+  // ---- one tick ----
+
+  step() {
+    const s = this.state;
+    if (s.winner >= 0) return;
+    s.tick++;
+    for (const p of s.players) {
+      if (!p.alive) continue;
+      if (s.tick % secs(ECONOMY.trickle) === 0) p.timber++;
+      for (const h of p.hand) if (!h.piece && s.tick >= h.dealAt) h.piece = this.deal(p);
+    }
+    for (const t of s.tiles) if (t && t.liveAt === s.tick) this.stale = true;
+    for (const b of s.builds) if (b && b.readyAt === s.tick && b.type === 'magazine') this.stale = true;
+    if (this.stale) this.refresh();
+
+    stepFire(this);
+    stepGuns(this);
+    stepTrundlers(this);
+
+    if (s.tick === secs(WIND.dryAt)) this.events.push({ e: 'dry' });
+    if (s.tick > secs(WIND.emberAt) && s.tick % secs(WIND.emberEvery) === 0)
+      for (const p of s.players) if (p.alive) this.hurtHall(p.id, 1);
+    this.checkHalls();
+  }
+
+  private checkHalls() {
+    const s = this.state;
+    const standing = s.players.filter(p => p.alive);
+    if (standing.every(p => p.hall > 0)) return;
+    // If the last halls fall on the same tick, the side that hauled more timber takes it, or else the toss of a coin.
+    const best = Math.max(...standing.map(p => p.hall));
+    let spared: Player | null = null;
+    if (best <= 0) {
+      const most = Math.max(...standing.map(p => p.stats.hauled));
+      const level = standing.filter(p => p.stats.hauled === most);
+      spared = level[Math.floor(next(s.rng) * level.length)];
+    }
+    for (const p of standing) {
+      if (p.hall > 0 || p === spared) continue;
+      p.alive = false;
+      s.trundlers = s.trundlers.filter(t => t.owner !== p.id);
+    }
+    const teams = new Set(s.players.filter(p => p.alive).map(p => p.team));
+    this.markStale();
+    if (teams.size === 1) {
+      s.winner = [...teams][0];
+      this.events.push({ e: 'over', winner: s.winner });
+    }
+  }
+
+  /** Take the events since the last call. */
+  drain(): SimEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+}
+
+/** A short fingerprint of a match, to check that two machines agree. */
+export function fingerprint(s: State): string {
+  const text = JSON.stringify(s);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16);
+}
+

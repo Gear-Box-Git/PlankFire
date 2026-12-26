@@ -1,0 +1,138 @@
+import { BUILDS, COMPANIES, PIECES, TICKS, WIND, type BuildType } from '../sim/rules';
+import type { World } from '../sim/world';
+import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
+
+export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
+
+export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine'];
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  return e;
+}
+
+export interface HudActions {
+  pick(tool: Tool): void;
+  discard(slot: number): void;
+  pause(): void;
+  speed(): void;
+}
+
+/** Everything drawn over the battle: timber, clock, halls, the tray, tips and news. */
+export class Hud {
+  readonly root = el('div');
+  readonly coach = el('div', 'panel coach');
+  private timber = el('div', 'panel timber', '<b>0</b><span>timber<small></small></span>');
+  private clock = el('div', 'panel clock', '<b></b><span></span>');
+  private mine = el('div', 'panel hall mine');
+  private theirs = el('div', 'panel hall theirs');
+  private tip = el('div', 'panel tip');
+  private news = el('div', 'news');
+  private pieces: HTMLButtonElement[] = [];
+  private builds = new Map<BuildType, HTMLButtonElement>();
+  private tools: Record<'axe' | 'torch', HTMLButtonElement>;
+  private fast: HTMLButtonElement;
+  private shown = new Map<Element, string>();
+  /** The tool under the pointer in the tray, so its card can be described. */
+  hovered: Tool = null;
+
+  constructor(act: HudActions) {
+    const tray = el('div', 'panel tray');
+    const card = (tool: Exclude<Tool, null>, label: string, html: string, cls = 'card') => {
+      const b = el('button', cls, html);
+      b.setAttribute('aria-label', label);
+      b.onclick = () => { act.pick(tool); b.blur(); };
+      b.onmouseenter = () => (this.hovered = tool);
+      b.onmouseleave = () => (this.hovered = null);
+      tray.append(b);
+      return b;
+    };
+    for (let slot = 0; slot < 3; slot++) {
+      this.pieces.push(card({ kind: 'piece', slot }, `Span ${slot + 1}`, ''));
+      const swap = el('button', 'card swap', SWAP);
+      swap.title = 'Throw this piece away and draw another (1 timber)';
+      swap.setAttribute('aria-label', `Swap span ${slot + 1} for 1 timber`);
+      swap.onclick = () => { act.discard(slot); swap.blur(); };
+      tray.append(swap);
+    }
+    tray.append(el('div', 'gap'));
+    BUILD_ORDER.forEach((type, i) =>
+      this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em>${i + 4}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
+    tray.append(el('div', 'gap'));
+    this.tools = {
+      axe: card({ kind: 'axe' }, 'Axe', `<em>X</em>${AXE}<span>Axe</span>`, 'card tool'),
+      torch: card({ kind: 'torch' }, 'Torch', `<em>T</em>${TORCH}<span>Torch</span>`, 'card tool'),
+    };
+    const corner = el('div', 'corner');
+    this.fast = el('button', '', '1x');
+    this.fast.title = 'Game speed (F)';
+    this.fast.onclick = () => { act.speed(); this.fast.blur(); };
+    const pause = el('button', '', 'Pause');
+    pause.onclick = () => { act.pause(); pause.blur(); };
+    corner.append(this.fast, pause);
+    this.tip.hidden = this.coach.hidden = true;
+    this.root.append(this.timber, this.clock, corner, this.mine, this.theirs, tray, this.tip, this.coach, this.news);
+  }
+
+  /** Only touch the page when something changed. */
+  private set(e: Element, html: string) {
+    if (this.shown.get(e) === html) return;
+    this.shown.set(e, html);
+    e.innerHTML = html;
+  }
+
+  say(text: string, good = false) {
+    const d = el('div', good ? 'good' : '');
+    d.textContent = text;
+    this.news.append(d);
+    while (this.news.children.length > 3) this.news.firstChild!.remove();
+    setTimeout(() => d.remove(), 3600);
+  }
+
+  describe(html: string | null) {
+    this.tip.hidden = !html;
+    if (html) this.set(this.tip, html);
+  }
+
+  hit(mine: boolean) {
+    const e = mine ? this.mine : this.theirs;
+    e.classList.remove('hit');
+    void e.offsetWidth;
+    e.classList.add('hit');
+  }
+
+  update(w: World, me: number, tool: Tool, speed: number, paused: boolean) {
+    const s = w.state, p = s.players[me];
+    const coming = s.trundlers.filter(t => t.owner === me && t.load > 0).length;
+    this.set(this.timber.querySelector('b')!, String(p.timber));
+    this.set(this.timber.querySelector('small')!, coming ? `<br>${coming} load${coming > 1 ? 's' : ''} coming` : '');
+    const secs = Math.floor(s.tick / TICKS), min = secs / 60;
+    const phase = secs >= WIND.emberAt ? 'Embers on the halls' : w.dry ? 'Dry wind' : min < 3 ? 'Reach' : min < 7 ? 'Dig in' : 'Push';
+    this.set(this.clock.querySelector('b')!, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
+    this.set(this.clock.querySelector('span')!, paused ? 'Paused' : phase);
+    this.clock.classList.toggle('dry', w.dry);
+    const foe = s.players.find(q => w.hostile(q.id, me))!;
+    this.mine.classList.add(p.company);
+    this.theirs.classList.add(foe.company);
+    const mood = (q: typeof p) =>
+      q.hall <= 0 ? 'Burnt to the ground' : q.hall < 25 ? 'The hall is burning' : q.hall < 80 ? 'A cottage is burning' : COMPANIES[q.company].name;
+    this.set(this.mine, `Your hall: ${Math.ceil(p.hall)}<small>${mood(p)}</small><div class="bar"><i style="width:${p.hall}%"></i></div>`);
+    this.set(this.theirs, `Rival hall: ${Math.ceil(foe.hall)}<small>${mood(foe)}</small><div class="bar"><i style="width:${foe.hall}%"></i></div>`);
+    this.pieces.forEach((b, i) => {
+      const piece = p.hand[i].piece;
+      this.set(b, piece ? `<em>${i + 1}</em>${PIECE_ICONS[piece]}<span>${PIECES[piece].name}</span>` : '');
+      b.classList.toggle('wait', !piece);
+      b.classList.toggle('on', tool?.kind === 'piece' && tool.slot === i);
+      b.classList.toggle('poor', p.timber < 1);
+    });
+    for (const [type, b] of this.builds) {
+      b.classList.toggle('on', tool?.kind === 'build' && tool.type === type);
+      b.classList.toggle('poor', p.timber < BUILDS[type].cost);
+    }
+    this.tools.axe.classList.toggle('on', tool?.kind === 'axe');
+    this.tools.torch.classList.toggle('on', tool?.kind === 'torch');
+    this.set(this.fast, `${speed}x`);
+  }
+}

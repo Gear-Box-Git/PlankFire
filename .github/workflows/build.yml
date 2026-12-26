@@ -1,0 +1,65 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Start the packaged game and take its picture
+        shell: pwsh
+        run: |
+          foreach ($what in 'zip', 'exe') {
+            if ($what -eq 'zip') {
+              Expand-Archive (Get-Item release/Plankfire-*-windows.zip) release/unzipped
+              $exe = Get-Item release/unzipped/Plankfire.exe
+            } else { $exe = Get-Item release/Plankfire-*.exe }
+            $env:PLANKFIRE_SMOKE = "$pwd\release\smoke-$what.png"
+            $p = Start-Process $exe -PassThru
+            if (-not $p.WaitForExit(170000)) { $p.Kill($true); throw "$what did not finish" }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $env:PLANKFIRE_SMOKE)) { throw "$what failed to run: exit code $($p.ExitCode)" }
+            Write-Host "$what runs"
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plankfire-windows
+          path: |
+            release/Plankfire-*.exe
+            release/Plankfire-*.zip
+            release/smoke-*.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: plankfire-windows, path: out }
+      - run: gh release view "$TAG" || gh release create "$TAG" --prerelease --title "Plankfire $TAG" --notes "Windows downloads are below."
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', TAG: '${{ github.ref_name }}' }
+      - run: gh release upload "$TAG" out/*.exe out/*.zip --clobber
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', TAG: '${{ github.ref_name }}' }
