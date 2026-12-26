@@ -43,6 +43,15 @@ describe('rules that keep a battle alive', () => {
     expect(home.slice(0, LAND.guns + 3).every(cell => w.issue(0, { do: 'build', type: 'swivel', cell, dir: 0 }))).toBe(true);
   });
 
+  it('keeps that limit on the empty home of a town that has fallen', () => {
+    const w = arena();
+    const home = w.state.map.ground.map((_, c) => c).filter(c => w.homeOf(c) === 1 && !w.state.map.solid.includes(c));
+    w.state.players[1].alive = false;
+    planks(w, 0, Array.from({ length: 961 }, (_, c) => c).filter(c => w.state.map.ground[c] < 0));
+    w.state.players[0].timber = 99;
+    expect(home.filter(cell => w.issue(0, { do: 'build', type: 'swivel', cell, dir: 0 })).length).toBe(LAND.guns);
+  });
+
   it('gives timber faster to a town with no work, but never as fast as working a wreck', () => {
     const w = arena();
     const before = w.state.players[0].timber;
@@ -76,6 +85,8 @@ describe('rules that keep a battle alive', () => {
     expect(harm(1)).toBeCloseTo(10 * HALL.dew);
     expect(harm(HALL.dewUntil / 60 + 1)).toBeCloseTo(10);
     expect(harm(WIND.dryAt / 60)).toBeCloseTo(10 * HALL.dry);
+    w.state.twist = { ...w.state.twist, dryAt: 0 };
+    expect(harm(1)).toBeCloseTo(10 * HALL.dry); // a dry wind leaves no dew
   });
 
   it('keeps trundlers from setting out under a rival Swivel, until it is gone', () => {
@@ -118,6 +129,25 @@ describe('what a captain sees', () => {
     expect(look.incoming(sky[1])).toBeGreaterThan(5);
     expect(look.incoming(sky[2])).toBe(0);
   });
+
+  it('does not count a partner as lost when only the bridge between two homes would fall', () => {
+    const map = buildMap({ name: 'test', size: 31, half: [{ x: 5, z: 25, r: 3.9, home: true }] }, { s: 1 });
+    const w = World.create({ seed: 1, players: [{ company: 'ironwrights', team: 0 }, { company: 'ironwrights', team: 0 }], map });
+    const link = Array.from({ length: 31 }, (_, x) => at(w, x, 25)).concat(Array.from({ length: 31 }, (_, z) => at(w, 25, z))).filter(c => map.ground[c] < 0 && w.x(c) > 5 && w.x(c) < 26 && w.z(c) > 5 && w.z(c) < 26);
+    planks(w, 0, link);
+    const spare = map.ground.map((_, c) => c).find(c => w.homeOf(c) === 1 && !map.solid.includes(c))!;
+    put(w, 1, 'longtom', spare);
+    expect(w.home[0][spare]).toBe(1); // the two homes are joined
+    expect(hangingBy(w, 0)[link[3]]).toBe(0);
+  });
+
+  it('goes after a rival who does nothing at all', () => {
+    const w = World.create({ seed: 1, players: [{ company: 'ironwrights' }, { company: 'tallow' }] });
+    const c = new Captain(0, 'fierce', 1);
+    while (w.state.winner < 0) { for (const cmd of c.think(w)) w.issue(0, cmd); w.step(); }
+    expect(w.state.winner).toBe(0);
+    expect(w.state.tick).toBeLessThan(secs(9 * 60));
+  }, 60000);
 
   it('is beaten when it is gentle and its rival is fierce', () => {
     const wins = [4, 5].filter(seed => {

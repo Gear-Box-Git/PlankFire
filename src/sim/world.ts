@@ -251,7 +251,7 @@ export class World {
     if (!this.supply[team][cell] || (s.map.ground[cell] < 0 && !this.tile(cell))) return 'Must be on your own bridge or an island you have reached';
     if (s.builds[cell]) return 'Something is already there';
     if (s.map.solid.includes(cell)) return 'No room here';
-    if (BUILDS[type].gun && this.crowded(team, cell)) return `An island away from home holds ${LAND.guns} of your guns`;
+    if (BUILDS[type].gun && this.crowded(team, cell)) return `An island away from home holds ${LAND.guns} guns a side`;
     const t = s.tiles[cell];
     if (t) {
       if (t.fire >= 0) return 'It is on fire';
@@ -264,7 +264,7 @@ export class World {
   /** Has this team as many guns on an island as may stand there? */
   private crowded(team: number, cell: number): boolean {
     const { map, builds } = this.state, island = map.ground[cell];
-    if (island < 0 || map.islands[island].home >= 0) return false;
+    if (island < 0 || this.closedTo(cell) === team) return false;
     let guns = 0;
     for (const b of builds) if (b && map.ground[b.cell] === island && BUILDS[b.type].gun && this.team(b.owner) === team) guns++;
     return guns >= LAND.guns;
@@ -404,7 +404,7 @@ export class World {
   }
 
   /** Morning dew: thatch and tar are slow to catch in the opening minutes. */
-  get dew() { return this.state.tick < secs(this.state.twist.dewUntil ?? HALL.dewUntil); }
+  get dew() { return !this.dry && this.state.tick < secs(this.state.twist.dewUntil ?? HALL.dewUntil); }
 
   hurtHall(player: number, amount: number) {
     const p = this.state.players[player];

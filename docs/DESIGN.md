@@ -12,7 +12,7 @@ The design page sets the rules, the feel and the look. This file records what it
 | How fast are they laid? | 1 second a tile. The next piece is dealt when the span is finished. | Gives a race in the opening and limits spam. |
 | Where can a span go? | It must start beside a bridge or island joined to your hall. It may not cover a rival's planks. Parts that come down on an island or your own planks rest there and are left out. | Without this, a gap of one tile could not be closed. |
 | What joins? | Tiles side by side join by themselves. Islands belong to nobody and carry supply for everyone. Nobody can use a rival's home island. | Simple to see. |
-| "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. An island away from home holds 4 guns a side; a home has no limit. | A gun and its pump should fit on one span. Without the island limit the middle filled with a dozen guns, and the war left the bridges. |
+| "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. An island away from home holds 4 guns a side; your own home has no limit. | A gun and its pump should fit on one span. Without the island limit the middle filled with a dozen guns, and the war left the bridges. |
 | Discarding | Costs 1 timber, and never deals the same piece back. | The page suggests it. |
 | Being broke | The hall gives 1 timber every 4 seconds. It gives faster, down to 40% of that time, as the hall burns, and in 60% of the time while no trundler has work. | Nobody can be stuck with nothing to do, and a side that is losing can still fight back. Working a wreck always pays better than sitting still. |
 | Burning | A plank burns for 10 seconds, hurting what stands on it, and then falls. | Time to react and to lose a gun. |
@@ -22,7 +22,7 @@ The design page sets the rules, the feel and the look. This file records what it
 | Wreckage | Half the cost, rounded up, left on the tile. If the tile falls, it is lost. Trundlers cross rival planks to get it. | Burning denies salvage; shooting does not. |
 | Trundlers | Two to a wreck, up to 9, replaced free every 5 seconds. One with no way home for 10 seconds gives up and is replaced. | Losing them costs time, not the match. |
 | Trundlers and gunfire | They do not set out along a way that a rival Swivel covers, and go home if there is no safe work. | They used to walk into the same gun every five seconds. Whoever got ahead starved the other, and an early lead won 88% of computer matches. It also makes Swivels a way to hold a wreck. |
-| Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If all fall together, whoever hauled more timber wins, or else a coin toss. | Every match ends. |
+| Ending | From 17 minutes each hall loses 2.5 strength every 3 seconds, so no battle passes 19. If all fall together, whoever hauled more timber wins, or else a coin toss. | Every match ends. |
 | Maps | Homes in opposite corners, or in all four. Islands are scattered in one half or quarter and mirrored. Four kinds, picked at random or by hand: Scattered isles, The great wreck, Shoals, Deep sky. | Same map kind, new islands each time. |
 | A wreck of 100 timber or more | Has a bigger hulk, and each side works it with four trundlers. | Two could never strip it in time. |
 | Partners | Share bridges, supply, building ground and drawbridges, and can give each other timber. Each keeps their own purse, hand and trundlers. Only the owner can cut, burn or pull down their things. Partners start in neighbouring corners. | Shared enough to matter, without letting one spoil the other's work. |
@@ -109,7 +109,14 @@ Patience with timber matters more than speed: teaching Fierce to wait for a good
 
 ### Balance, measured
 
-`npm run arena` plays computers against each other and reports length, who won, and whether the match was in doubt. Before this work (fierce, 40 matches): median 8 minutes, and whoever led a third of the way in won 88%. After (100 matches): median 15 minutes, middle half 10 to 18, and that figure is 75%. Every pairing of companies is within 18 to 22 over 40 matches, which is as fine as 40 matches can tell. These are computers. No person has yet judged the balance.
+`npm run arena` plays computers against each other and reports length, who won, and whether the match was in doubt. All figures are fierce against fierce.
+
+- **Before this work** (Ironwrights against Tallow, 40 matches): median 8 minutes, and whoever led a third of the way in won 88%.
+- **Ironwrights against themselves** (100 matches): median 15 minutes, middle half 10 to 18, and that figure is 74%.
+- **Between companies** (60 matches each): Ironwrights 34 to 26 Tallow (median 12.5 minutes), Ironwrights 29 to 31 Kitehands (10.7), Tallow 29 to 31 Kitehands (9.7). Chance alone could explain each of these gaps. An early lead still wins 77% to 88%.
+- **Still to improve:** a quarter to nearly a half of even matches pass 17 minutes and are settled by the embers, and first shots come within the first minute, not after three as the page imagines.
+
+These are computers. No person has yet judged the balance.
 
 ## Saving
 

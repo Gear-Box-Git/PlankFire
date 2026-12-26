@@ -1,6 +1,6 @@
 import { VARIANTS } from '../sim/pieces';
 import { next } from '../sim/rng';
-import { BUILDS, COMPANIES, FIRE, LAY, WIND, secs, type BuildType, type CompanyId } from '../sim/rules';
+import { BUILDS, COMPANIES, FIRE, LAY, secs, type BuildType, type CompanyId } from '../sim/rules';
 import type { Build, Command, Dir } from '../sim/state';
 import type { World } from '../sim/world';
 import { kiteSites, stringWatch } from './kites';
@@ -208,7 +208,7 @@ export class Captain {
     const target = (f: Build, damage: number) =>
       (look.prize.get(f)! * Math.min(1, damage / f.hp)) / (1 + look.bearing.get(f)! * 0.5);
     // Bolder as the day wears on: once the wind turns, somebody has to go for the hall.
-    const bold = 1 + Math.max(0, s.tick / secs(WIND.dryAt) - 0.6) * 2.5;
+    const bold = 1 + Math.max(0, (w.dryAt > 0 ? Math.min(1.6, s.tick / w.dryAt) : 1) - 0.6) * 2.5;
     const hallWorth = (cell: number) => temper.nerve * bold * (0.75 + (1 - s.players[look.foeHalls.get(cell)!].hall / s.players[look.foeHalls.get(cell)!].full) * 1.25);
     const burn = this.kindling(w, look);
 

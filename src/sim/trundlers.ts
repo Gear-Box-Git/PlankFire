@@ -178,5 +178,5 @@ function move(w: World, t: Trundler) {
   if (t.job) return;
   // Nothing safe to do: go home and wait there, rather than stand about on the bridge.
   t.timer = secs(1);
-  if (w.homeOf(t.cell) !== t.owner) t.path = walk(w, t.cell, c => w.homeOf(c) === t.owner, team, true) ?? [];
+  if (w.homeOf(t.cell) !== t.owner && !s.players[t.owner].camps.length) t.path = walk(w, t.cell, c => w.homeOf(c) === t.owner, team, true) ?? [];
 }

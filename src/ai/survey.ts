@@ -7,14 +7,13 @@ import type { World } from '../sim/world';
 export const AHEAD = 50;
 
 /** Damage a second a gun does to builds, near enough. */
-const HARM: Record<BuildType, number> = {
-  swivel: BUILDS.swivel.gun!.damage / BUILDS.swivel.gun!.reload,
-  longtom: BUILDS.longtom.gun!.damage / BUILDS.longtom.gun!.reload,
+export function harm(type: BuildType): number {
+  const gun = BUILDS[type].gun;
+  if (!gun) return 0;
+  if (gun.kite) return 2.4; // three bombs, and then a while away
   // What a pot hits on planks also burns for a while.
-  firepot: (BUILDS.firepot.gun!.damage + FIRE.damage * 6) / BUILDS.firepot.gun!.reload,
-  kite: 2.4, palisade: 0, pump: 0, magazine: 0,
-};
-export const harm = (t: BuildType) => HARM[t];
+  return (gun.damage + (gun.lob ? FIRE.damage * 6 : 0)) / gun.reload;
+}
 
 /** How far along a Long Tom's line a cell is, or 0 if it is not on it. */
 export function inLine(w: World, gun: Build, cell: number): number {
@@ -40,11 +39,12 @@ export function hangingBy(w: World, team: number): Float32Array {
   const out = new Float32Array(n), total = new Float32Array(n);
   const order = new Int32Array(n), low = new Int32Array(n), from = new Int32Array(n).fill(-1), turn = new Uint8Array(n);
   let clock = 0;
-  const roots = s.players.filter(p => p.alive && p.team === team).flatMap(p => s.map.halls[p.id].cells);
+  // Every hall and camp of the side counts as one source: what one partner cannot supply, another may.
+  const roots = s.players.filter(p => p.alive && p.team === team).flatMap(p => [...s.map.halls[p.id].cells, ...p.camps]).filter(c => reach[c]);
+  clock = 1;
+  for (const root of roots) order[root] = low[root] = 1;
   for (const root of roots) {
-    if (order[root]) continue;
     const stack = [root];
-    order[root] = low[root] = ++clock;
     total[root] = weight(root);
     while (stack.length) {
       const c = stack[stack.length - 1];
@@ -80,7 +80,7 @@ export class Survey {
   /** What each rival cell would cost them, and each of ours would cost us. */
   readonly theirLoss: Float32Array;
   readonly ourLoss: Float32Array;
-  /** Steps over open sky to the nearest rival plank or gun. */
+  /** Steps over open sky to the nearest rival plank, gun or hall. */
   readonly away: Int16Array;
   readonly foeHalls = new Map<number, number>(); // cell -> player
   readonly foePlanks: number[] = [];
@@ -114,7 +114,7 @@ export class Survey {
     for (let c = 0; c < s.tiles.length; c++) {
       const t = s.tiles[c], b = s.builds[c];
       if (t && w.hostile(t.owner, player)) this.foePlanks.push(c);
-      if ((t && w.hostile(t.owner, player)) || (b && w.hostile(b.owner, player))) { this.away[c] = 0; queue.push(c); }
+      if ((t && w.hostile(t.owner, player)) || (b && w.hostile(b.owner, player)) || this.foeHalls.has(c)) { this.away[c] = 0; queue.push(c); }
     }
     for (let i = 0; i < queue.length; i++)
       for (let d = 0; d < 4; d++) {
