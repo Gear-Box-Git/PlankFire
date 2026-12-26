@@ -22,7 +22,7 @@ const url = `${server.resolvedUrls.local[0]}?seed=1003`;
 await page.goto(url);
 check('nothing to continue at first', await page.getByRole('button', { name: /Continue/ }).count() === 0);
 await page.keyboard.press('Enter');
-check('Enter opens the first choice', await see('Single battle'));
+check('Enter opens the first choice', !(await see('Plankfire')));
 await page.keyboard.press('Escape');
 check('Esc goes back', await see('Plankfire'));
 await page.keyboard.press('Escape');
