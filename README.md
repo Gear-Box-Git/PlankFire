@@ -1,0 +1,55 @@
+# Plankfire
+
+A real-time strategy game of artillery war on bridges between floating islands. Push your planks across the sky, plant guns on them, and burn down your rival's Great Hall before they burn yours.
+
+![Red and blue bridges meet over an island in the middle, with guns firing from both](docs/battle.jpg)
+
+## Play it on Windows
+
+Get either file from the [latest release](https://github.com/Gear-Box-Git/PlankFire/releases):
+
+- `Plankfire-x.y.z.exe` runs by itself. Nothing is installed.
+- `Plankfire-x.y.z-windows.zip` holds the same game in a folder. Unzip it and open `Plankfire.exe`. It starts a little faster.
+
+The files are not signed, so Windows may say it does not recognise the app. Choose **More info**, then **Run anyway**.
+
+## How to play
+
+1. Pick one of your three spans and click in the sky beside your island. `R` turns it.
+2. Reach a shipwreck. Trundlers bring its timber home, and timber is your only money.
+3. Plant guns on your bridges and islands. They fire by themselves.
+4. Keep your line joined to your hall. Guns that are cut off have 10 shots left.
+5. Watch for fire. It takes the next plank every 3 seconds: cut ahead of it with the Axe, or keep a Pump close.
+6. Take the rival hall from 100 to 0.
+
+| Keys | |
+|---|---|
+| `1` to `3` | pick a span |
+| `4` to `9` | Swivel, Long Tom, Firepot, Palisade, Pump, Magazine |
+| `R` | turn what you are placing |
+| `X`, `T` | Axe, Torch |
+| Right-click, `Esc` | put the tool away |
+| Drag, `W A S D`, arrows | look around |
+| Wheel | zoom |
+| `Space`, `F`, `H` | pause, speed, go home |
+| `F11` | full screen |
+
+## What is here so far
+
+This is an early version: one battle against the computer, on a fresh map each time, with the Ironwrights or the Tallow Company and three strengths of rival. The Kitehands, the campaign, multiplayer and saved games are still to come.
+
+## Working on it
+
+Needs Node 22.
+
+```
+npm install
+npm run dev        # play in a browser
+npm test           # rules, maps, whole matches
+npm run arena      # computers fight each other, for tuning
+npm run dist:win   # build the .exe and .zip into release/ (on Windows)
+```
+
+[docs/DESIGN.md](docs/DESIGN.md) records the rules and why they are so. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where things live.
+
+Code, art, sound and music are original and under the [MIT licence](LICENSE). The Grenze and Alegreya Sans typefaces are under the SIL Open Font License.

@@ -1,0 +1,14 @@
+appId: io.github.gearboxgit.plankfire
+productName: Plankfire
+copyright: Plankfire contributors, MIT licence
+directories: { output: release, buildResources: build }
+files: [dist/**, electron/**, package.json, '!node_modules/**']
+electronLanguages: [en-US]
+compression: normal
+win:
+  icon: build/icon.png
+  target:
+    - { target: portable, arch: x64 }
+    - { target: zip, arch: x64 }
+portable: { artifactName: 'Plankfire-${version}.exe' }
+artifactName: 'Plankfire-${version}-windows.${ext}'

@@ -1,0 +1,263 @@
+import { Captain, type Level } from '../ai/captain';
+import type { Sound } from '../audio/sound';
+import { BattleView, type Ghost } from '../render/view';
+import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId } from '../sim/rules';
+import type { Command, Dir } from '../sim/state';
+import { World } from '../sim/world';
+import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
+import { fits, guessDir, reach, type Fit } from './aim';
+import { Coach } from './coach';
+
+export interface BattlePlan { seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
+
+/** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
+export class Battle {
+  readonly world: World;
+  readonly hud: Hud;
+  tool: Tool = null;
+  paused = false;
+  over = false;
+  speed = 1;
+  private captains: Captain[];
+  private lag = 0;
+  private hover = -1;
+  private turn = 0;
+  private dir: Dir | null = null;
+  private lastVariant = -1;
+  private fit: Fit | null = null;
+  private keys = new Set<string>();
+  private drag: { x: number; y: number; moved: number } | null = null;
+  private pointer = { x: 0, y: 0, inside: false };
+  private coach: Coach | null;
+  private warned = new Map<string, number>();
+  private off = new AbortController();
+  readonly me = 0;
+
+  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void) {
+    this.world = World.create({ seed: plan.seed, players: [{ company: plan.company }, { company: plan.rival }] });
+    view.setWorld(this.world);
+    this.captains = [new Captain(1, plan.level, plan.seed)];
+    if (plan.watch) this.captains.push(new Captain(0, plan.level, plan.seed));
+    this.hud = new Hud({
+      pick: t => { this.choose(t); sound.click(); },
+      discard: slot => this.order({ do: 'discard', slot }, 'Swapping a piece costs 1 timber'),
+      pause: onPause,
+      speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
+    });
+    this.coach = plan.coach && !plan.watch ? new Coach(this.hud.coach) : null;
+    if (plan.watch) { view.look.set(17, 17); view.zoom = 0.62; }
+    else {
+      const hall = this.world.state.map.halls[this.me].cells[2];
+      view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1);
+      view.zoom = 1;
+    }
+    this.listen(onPause);
+  }
+
+  dispose() { this.off.abort(); this.hud.root.remove(); this.view.setGhost(null, null); }
+
+  choose(t: Tool) {
+    const same = JSON.stringify(t) === JSON.stringify(this.tool);
+    this.tool = same ? null : t;
+    this.dir = null;
+    this.turn = 0;
+  }
+
+  private order(cmd: Command, why = ''): boolean {
+    const ok = this.world.issue(this.me, cmd);
+    if (!ok) { this.sound.refuse(); if (why) this.hud.say(why); }
+    return ok;
+  }
+
+  // ---- input ----
+
+  private listen(onPause: () => void) {
+    const on = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, target: EventTarget = window, passive = true) =>
+      target.addEventListener(t, f as EventListener, { signal: this.off.signal, passive });
+    on('keydown', e => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over) return;
+      const k = e.key.toLowerCase();
+      if (k === 'escape') { if (this.tool) this.choose(null); else onPause(); return; }
+      if (this.paused) return;
+      this.keys.add(k);
+      if (e.repeat) return;
+      if (k >= '1' && k <= '3') this.choose({ kind: 'piece', slot: Number(k) - 1 });
+      else if (k >= '4' && k <= '9') this.choose({ kind: 'build', type: BUILD_ORDER[Number(k) - 4] });
+      else if (k === 'x') this.choose({ kind: 'axe' });
+      else if (k === 't') this.choose({ kind: 'torch' });
+      else if (k === 'r') this.rotate(e.shiftKey ? -1 : 1);
+      else if (k === 'f') this.speed = this.speed === 1 ? 2 : 1;
+      else if (k === 'p' || k === ' ') onPause();
+      else if (k === 'home' || k === 'h') { const hall = this.world.state.map.halls[this.me].cells[2]; this.view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1); }
+    });
+    on('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    on('blur', () => { this.keys.clear(); this.drag = null; });
+    on('pointermove', e => {
+      this.pointer = { x: e.clientX, y: e.clientY, inside: e.target === this.canvas };
+      if (!this.drag) return;
+      const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+      this.drag.moved += Math.abs(dx) + Math.abs(dy);
+      this.drag.x = e.clientX; this.drag.y = e.clientY;
+      if (this.drag.moved > 5) { const k = this.perPixel(); this.view.pan(-dx * k, -dy * k); }
+    });
+    on('pointerdown', e => {
+      if (e.button === 1 || e.button === 2 || (e.button === 0 && !this.tool)) this.drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      if (e.button === 0 && this.tool) this.click();
+    }, this.canvas);
+    on('pointerup', e => {
+      const still = this.drag && this.drag.moved <= 5;
+      this.drag = null;
+      if (!still || e.target !== this.canvas) return;
+      if (e.button === 2) this.choose(null);
+      else if (e.button === 0 && !this.tool) this.click();
+    });
+    on('contextmenu', e => e.preventDefault(), this.canvas, false);
+    on('wheel', e => { this.view.zoom = Math.min(2, Math.max(0.5, this.view.zoom * (e.deltaY > 0 ? 0.9 : 1.11))); }, this.canvas);
+  }
+
+  private perPixel = () => 17 / this.view.zoom / this.canvas.clientHeight;
+
+  private rotate(by: number) {
+    if (this.tool?.kind === 'build') this.dir = (((this.dir ?? guessDir(this.world, this.me, this.tool.type, Math.max(0, this.hover))) + by + 4) % 4) as Dir;
+    else { this.turn += by; this.lastVariant = -1; }
+    this.sound.click();
+  }
+
+  private click() {
+    if (this.paused || this.over || this.plan.watch) return;
+    this.aim();
+    const w = this.world, cell = this.hover, t = this.tool;
+    if (cell < 0) return;
+    if (!t) {
+      const tile = w.state.tiles[cell];
+      if (tile?.owner === this.me && w.state.pieces[tile.piece]?.type === 'draw') this.order({ do: 'lift', cell }, 'It cannot move while it is burning');
+      return;
+    }
+    if (t.kind === 'piece') {
+      const piece = w.state.players[this.me].hand[t.slot].piece;
+      if (!piece) return;
+      if (!this.fit) { this.sound.refuse(); this.hud.say('A span must start beside your island or bridge, over open sky'); return; }
+      if (this.order({ do: 'lay', slot: t.slot, variant: this.fit.variant, cell: this.fit.cell }, 'A span costs 1 timber')) { this.lastVariant = this.fit.variant; this.turn = 0; }
+    } else if (t.kind === 'build') {
+      const why = w.whyNotBuild(this.me, t.type, cell);
+      if (why) { this.sound.refuse(); this.hud.say(why); return; }
+      this.order({ do: 'build', type: t.type, cell, dir: this.facing(t.type, cell) });
+    } else this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch');
+  }
+
+  private facing = (type: BuildType, cell: number): Dir => this.dir ?? guessDir(this.world, this.me, type, cell);
+
+  /** Work out what the pointer is over and what would happen on a click. */
+  private aim() {
+    const r = this.canvas.getBoundingClientRect(), w = this.world;
+    this.hover = this.pointer.inside ? this.view.pick((this.pointer.x - r.left) / r.width, (this.pointer.y - r.top) / r.height) : -1;
+    this.fit = null;
+    let ghost: Ghost | null = null, marks: { cells: number[]; color: number } | null = null;
+    const t = this.tool, c = this.hover;
+    if (t?.kind === 'piece' && c >= 0) {
+      const piece = w.state.players[this.me].hand[t.slot].piece;
+      const all = piece ? fits(w, this.me, piece, c) : [];
+      if (all.length) {
+        const kept = this.turn === 0 ? all.find(f => f.variant === this.lastVariant) : undefined;
+        this.fit = kept ?? all[((this.turn % all.length) + all.length) % all.length];
+        if (this.turn !== 0) this.lastVariant = -1;
+        ghost = { cells: this.fit.cells, ok: w.state.players[this.me].timber >= LAY.cost };
+      } else if (piece && w.state.map.ground[c] < 0 && !w.state.tiles[c]) ghost = { cells: [c], ok: false };
+    } else if (t?.kind === 'build' && c >= 0) {
+      const dir = this.facing(t.type, c);
+      const near = w.supply[w.team(this.me)][c] || w.state.tiles[c] || w.state.map.ground[c] >= 0;
+      if (near) {
+        const ok = !w.whyNotBuild(this.me, t.type, c);
+        ghost = { cells: [c], ok, build: { type: t.type, dir, owner: this.me } };
+        marks = { cells: reach(w, t.type, c, dir), color: t.type === 'pump' ? 0x9fe0ff : 0xffe28a };
+      }
+    } else if ((t?.kind === 'axe' || t?.kind === 'torch') && c >= 0 && w.state.tiles[c]?.owner === this.me) ghost = { cells: [c], ok: false };
+    else if (!t && c >= 0) {
+      const b = w.state.builds[c];
+      if (b) marks = { cells: reach(w, b.type, c, b.dir), color: w.hostile(b.owner, this.me) ? 0xff7a5a : 0xffe28a };
+    }
+    this.view.setGhost(ghost, marks);
+  }
+
+  private describe() {
+    const w = this.world, t = this.hud.hovered ?? this.tool, c = this.hover;
+    if (t?.kind === 'piece') {
+      const p = w.state.players[this.me].hand[t.slot].piece;
+      return p ? `<b>${PIECES[p].name}</b>${PIECES[p].blurb} Costs 1 timber. <kbd>R</kbd> turns it.` : null;
+    }
+    if (t?.kind === 'build') {
+      const b = BUILDS[t.type], why = !this.hud.hovered && c >= 0 ? w.whyNotBuild(this.me, t.type, c) : null;
+      return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ' <kbd>R</kbd> turns it.' : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
+    }
+    if (t?.kind === 'axe') return '<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get half its timber back as wreckage.';
+    if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
+    const b = c >= 0 ? w.state.builds[c] : null;
+    if (b) {
+      const mine = !w.hostile(b.owner, this.me), rule = BUILDS[b.type];
+      const supply = rule.gun && !b.supplied ? (b.ammo ? `<span class="bad">Cut off: ${b.ammo} shots left</span>` : '<span class="bad">Out of shot</span>') : '';
+      return `<b>${mine ? 'Your' : 'Rival'} ${rule.name}</b>${Math.ceil((b.hp / rule.hp) * 100)}% strength. ${supply || `Beaten by ${rule.beatenBy}.`}`;
+    }
+    const i = c >= 0 ? w.state.map.islands[w.state.map.ground[c]] : undefined;
+    if (i?.wreck) return i.wreck.timber > 0 ? `<b>Shipwreck</b>${i.wreck.timber} timber left. Reach it with a bridge and trundlers will strip it.` : '<b>Shipwreck</b>Stripped bare.';
+    const tile = c >= 0 ? w.state.tiles[c] : null;
+    if (tile && w.state.pieces[tile.piece]?.type === 'draw' && tile.owner === this.me) return '<b>Your drawbridge</b>Click to lift or lower it.';
+    return null;
+  }
+
+  // ---- running ----
+
+  private once(key: string, gap: number, f: () => void) {
+    const now = this.world.state.tick / TICKS;
+    if (now - (this.warned.get(key) ?? -999) < gap) return;
+    this.warned.set(key, now);
+    f();
+  }
+
+  private advance(dt: number) {
+    const w = this.world;
+    this.lag = Math.min(this.lag + dt * TICKS * this.speed, 8);
+    while (this.lag >= 1 && !this.over) {
+      this.lag--;
+      for (const c of this.captains) for (const cmd of c.think(w)) w.issue(c.player, cmd);
+      w.step();
+      const events = w.drain();
+      this.view.handle(events);
+      for (const e of events) {
+        const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
+        const at = cell >= 0 ? this.view.project(cell) : { u: 0.5, v: 0.5 };
+        this.sound.play(e, Math.max(0, 1 - Math.hypot(at.u - 0.5, at.v - 0.5) * 1.1));
+        if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
+        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm(); });
+        if (e.e === 'cutoff' && e.owner !== this.me) this.once('cut2', 12, () => this.hud.say('You cut off rival guns', true));
+        if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
+        if (e.e === 'hallhit') {
+          this.hud.hit(e.player === this.me);
+          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm(); });
+        }
+        if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
+        if (e.e === 'over') {
+          this.over = true;
+          this.choose(null);
+          const won = e.winner === w.team(this.me);
+          const loser = w.state.players.find(p => !p.alive)!;
+          const hall = w.state.map.halls[loser.id].cells[2];
+          this.view.look.set(w.x(hall), w.z(hall));
+          setTimeout(() => { if (!this.off.signal.aborted) this.onEnd(won); }, 5000);
+        }
+      }
+      this.coach?.step(w, this.me, events);
+    }
+  }
+
+  frame(dt: number) {
+    if (!this.paused) this.advance(dt);
+    const k = dt * 16 / this.view.zoom, has = (...n: string[]) => n.some(q => this.keys.has(q));
+    const right = (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0), down = (has('s', 'arrowdown') ? 1 : 0) - (has('w', 'arrowup') ? 1 : 0);
+    if (!this.paused && (right || down)) this.view.pan(right * k, down * k);
+    this.aim();
+    this.canvas.style.cursor = this.drag && this.drag.moved > 5 ? 'grabbing' : this.tool ? 'crosshair' : 'default';
+    this.hud.describe(this.paused ? null : this.describe());
+    this.hud.update(this.world, this.me, this.tool, this.speed, this.paused);
+    this.view.draw(this.paused ? 0 : dt, this.over ? 0 : Math.min(1, this.lag));
+  }
+}

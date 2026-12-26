@@ -1,0 +1,124 @@
+/**
+ * Every tunable number in the game. Nothing else in src/sim holds a balance value.
+ * Times are in seconds and distances in tiles. docs/DESIGN.md records why a number moved
+ * away from the design page.
+ */
+export const TICKS = 20; // simulation steps per second
+export const secs = (s: number) => Math.round(s * TICKS);
+
+export type PieceType = 'straight' | 'elbow' | 'fork' | 'deck' | 'draw' | 'iron';
+export type BuildType = 'swivel' | 'longtom' | 'firepot' | 'palisade' | 'pump' | 'magazine';
+export type CompanyId = 'ironwrights' | 'tallow' | 'kitehands';
+
+export const PIECES: Record<PieceType, { name: string; blurb: string; weight: number; slots: number }> = {
+  straight: { name: 'Straight', blurb: 'Four tiles. Fits one gun.', weight: 34, slots: 1 },
+  elbow: { name: 'Elbow', blurb: 'Turns a corner. Fits one gun.', weight: 22, slots: 1 },
+  fork: { name: 'Fork', blurb: 'Splits your line in two. Fits one gun.', weight: 13, slots: 1 },
+  deck: { name: 'Deck', blurb: 'A square platform. Fits two guns.', weight: 17, slots: 2 },
+  draw: { name: 'Drawbridge', blurb: 'Click it later to lift it. Stops fire and enemy spans.', weight: 7, slots: 0 },
+  iron: { name: 'Iron', blurb: 'Rare. It never burns.', weight: 7, slots: 1 },
+};
+
+export interface BuildRule {
+  name: string; blurb: string; beatenBy: string;
+  cost: number; hp: number; time: number;
+  gun?: { min: number; range: number; damage: number; reload: number; hall: number; flight: number; lob?: boolean; line?: boolean };
+}
+
+export const BUILDS: Record<BuildType, BuildRule> = {
+  swivel: {
+    name: 'Swivel', cost: 2, hp: 40, time: 2,
+    blurb: 'Light gun. Turns to face anything within 4 tiles.', beatenBy: 'being outranged',
+    gun: { min: 0, range: 4, damage: 6, reload: 1.2, hall: 0.25, flight: 14 },
+  },
+  longtom: {
+    name: 'Long Tom', cost: 5, hp: 70, time: 4,
+    blurb: 'Heavy gun. Fires down one straight line, up to 12 tiles.', beatenBy: 'anything off to the side',
+    gun: { min: 0, range: 12, damage: 28, reload: 4.5, hall: 2, flight: 18, line: true },
+  },
+  firepot: {
+    name: 'Firepot', cost: 4, hp: 40, time: 4,
+    blurb: 'Lobs burning pitch over walls and sets planks alight.', beatenBy: 'pumps, iron, or getting closer than 3 tiles',
+    gun: { min: 3, range: 9, damage: 10, reload: 9, hall: 2, flight: 5, lob: true },
+  },
+  palisade: {
+    name: 'Palisade', cost: 1, hp: 90, time: 1,
+    blurb: 'Stops flat shots from the front.', beatenBy: 'fire and lobbed shots',
+  },
+  pump: {
+    name: 'Pump', cost: 2, hp: 35, time: 2,
+    blurb: 'Puts out fires within 3 tiles.', beatenBy: 'two fires at once',
+  },
+  magazine: {
+    name: 'Magazine', cost: 3, hp: 25, time: 3,
+    blurb: 'Keeps guns within 4 tiles firing even when cut off.', beatenBy: 'one good hit; it blows up everything beside it',
+  },
+};
+
+export interface CompanyRule {
+  name: string; leader: string; blurb: string; color: number;
+  ironWeight: number; ironSlots: number; pitchBurn: number;
+}
+
+export const COMPANIES: Record<CompanyId, CompanyRule> = {
+  ironwrights: {
+    name: 'The Ironwrights', leader: 'Dame Ottoline Grist', color: 0x1f63a8,
+    blurb: 'Slow and hard to shift. Dealt iron twice as often, and theirs holds two guns.',
+    ironWeight: 2, ironSlots: 2, pitchBurn: 0,
+  },
+  tallow: {
+    name: 'The Tallow Company', leader: 'Big Tam Carrow', color: 0xb5281c,
+    blurb: 'They would burn their own bridge to win. Their pitch keeps burning, even on iron.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 8,
+  },
+  kitehands: {
+    name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
+    blurb: 'Light and quick. Their kites drop small bombs behind the front line.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0,
+  },
+};
+
+export const LAY = {
+  cost: 1,
+  perTile: 1, // seconds for each tile of a span to go down
+  handSize: 3,
+  discardCost: 1,
+};
+
+/** `flat` is the share of a flat shot's damage that planks take: guns are for guns, fire is for bridges. */
+export const TILE = { plank: 40, iron: 140, flat: 0.4 };
+
+export const FIRE = {
+  spread: 3, // a burning plank lights its neighbours this often
+  drySpread: 1.5, // the same, once the dry wind blows
+  burn: 10, // a plank falls after burning this long
+  damage: 5, // per second, to whatever stands on it
+  wet: 6, // a doused plank will not catch again for this long
+  pumpRange: 3,
+  pumpEvery: 1.6, // one tile doused this often
+};
+
+export const BLAST = { damage: 70, radius: 1.5, ignite: 2.3, hall: 8 };
+
+export const SUPPLY = { reserve: 10, magazineRange: 4 };
+
+export const ECONOMY = {
+  start: 12,
+  trickle: 4, // seconds for each timber the hall gives by itself, so nobody is ever stuck
+  load: 2,
+  loadTime: 3,
+  speed: 1.5,
+  loadedSpeed: 1.1,
+  perWreck: 2,
+  maxTrundlers: 9,
+  spawnEvery: 5,
+  scrap: 0.5, // share of a build's cost left as wreckage
+};
+
+export const HALL = { hp: 100 };
+
+export const WIND = {
+  dryAt: 12 * 60,
+  emberAt: 17 * 60, // after this the halls themselves begin to smoulder, so every match ends
+  emberEvery: 3,
+};
