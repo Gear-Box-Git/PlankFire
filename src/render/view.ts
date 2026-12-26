@@ -14,6 +14,8 @@ const PITCH = 0.6; // radians above the horizon
 /** Shot models, shared by every shot in flight. */
 const ball = (r: number, color: number) => ({ shape: new THREE.SphereGeometry(r, 7, 6), skin: new THREE.MeshBasicMaterial({ color }) });
 const BALLS = { small: ball(0.07, 0x14161c), big: ball(0.12, 0x14161c), pitch: ball(0.12, 0xffd91e) };
+/** Where the sun stands from whatever it lights. */
+const SUN = new THREE.Vector3(-24, 33, 7), ORIGIN = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const HIGH = 0.9; // how high islands' grass sits against the bridge deck, for picking
 
 interface Shown { key: string; obj: THREE.Object3D }
@@ -39,7 +41,7 @@ export class BattleView {
 
   private screen: Screen;
   private scene = new THREE.Scene();
-  private sun = new THREE.DirectionalLight(0xffe4bd, 3.4);
+  private sun = new THREE.DirectionalLight(0xffe6c6, 3.6);
   private tiles = new Map<number, Shown>();
   private builds = new Map<number, Shown>();
   private walkers = new Map<number, { body: THREE.Object3D; logs: THREE.Object3D; yaw: number }>();
@@ -60,7 +62,7 @@ export class BattleView {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.BasicShadowMap;
     this.screen = new Screen(this.gl);
-    this.scene.add(new THREE.HemisphereLight(0xc6d2ff, 0x86654a, 1.75), this.sun, this.sun.target, this.fx.group, this.overlay);
+    this.scene.add(new THREE.HemisphereLight(0xb4c4ff, 0x8a6c58, 1.45), this.sun, this.sun.target, this.fx.group, this.overlay);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0012;
@@ -68,7 +70,7 @@ export class BattleView {
 
     const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
     this.marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), flat(0xffffff, 0.3), 700);
-    this.ghostBox = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.16, 0.94), flat(0x66f6ff, 0.8), 8);
+    this.ghostBox = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.16, 0.94), flat(0x66f6ff, 0.88), 8);
     for (const m of [this.marks, this.ghostBox]) { m.count = 0; m.frustumCulled = false; this.overlay.add(m); }
     this.setWorld(w);
   }
@@ -136,13 +138,31 @@ export class BattleView {
     });
   }
 
+  private shadowSpan = 0;
+  /** Shadows are only worked out for what is on screen, so that they stay sharp close up. */
+  private aimShadows(tx: number, tz: number) {
+    const cam = this.camera, c = this.sun.shadow.camera, n = this.w.size, mid = (n - 1) / 2;
+    const wide = (cam.right - cam.left) / 2 / this.zoom, deep = (cam.top - cam.bottom) / 2 / this.zoom / Math.sin(PITCH);
+    const most = n * 0.74, r = Math.min(most, Math.ceil(Math.hypot(wide, deep) + 3));
+    if (r !== this.shadowSpan) {
+      this.shadowSpan = r;
+      c.left = -r; c.right = r; c.top = r; c.bottom = -r;
+      c.updateProjectionMatrix();
+    }
+    // Step by whole shadow texels, or the edges would crawl as the view moves.
+    const texel = (2 * r) / this.sun.shadow.mapSize.x;
+    const p = r === most ? new THREE.Vector3(mid, 0, mid) : new THREE.Vector3(tx, 0, tz);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(SUN, ORIGIN, UP));
+    p.applyQuaternion(turn.clone().invert());
+    p.set(Math.round(p.x / texel) * texel, Math.round(p.y / texel) * texel, p.z).applyQuaternion(turn);
+    this.sun.target.position.copy(p);
+    this.sun.position.copy(p).add(SUN);
+  }
+
   private placeSun() {
-    const n = this.w.size, mid = (n - 1) / 2;
-    this.sun.target.position.set(mid, 0, mid);
-    this.sun.position.set(mid - 20, 33, mid + 9);
-    const c = this.sun.shadow.camera, r = n * 0.74;
-    c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = 90;
-    c.updateProjectionMatrix();
+    const c = this.sun.shadow.camera;
+    c.near = 1; c.far = 110;
+    this.shadowSpan = 0;
   }
 
   resize(w: number, h: number) {
@@ -207,8 +227,7 @@ export class BattleView {
         if (e.what === 'tile' || e.what === 'wall' || e.what === 'build') this.fx.splinters(x, 0.3, z, e.type === 'swivel' ? 2 : 7);
       } else if (e.e === 'destroyed') { this.fx.burst(x, 0.4, z, 1.3); this.fx.splinters(x, 0.4, z, 10); }
       else if (e.e === 'blast') {
-        this.fx.burst(x, 0.4, z, 3.2); this.fx.splinters(x, 0.4, z, 40); this.shake = 1;
-        for (let i = 0; i < 12; i++) this.fx.smoke(x, 0.6 + i * 0.12, z, 3, 0.7);
+        this.fx.blast(x, 0.4, z); this.fx.splinters(x, 0.4, z, 45, false, 1.6); this.shake = 1;
       } else if (e.e === 'fall') this.fx.fall(x, z, e.iron);
       else if (e.e === 'douse') this.fx.water(this.w.x(e.from) + 0.4, 0.8, this.w.z(e.from), x, z);
       else if (e.e === 'splat') this.fx.splinters(x, 0.2, z, 4);
@@ -279,8 +298,9 @@ export class BattleView {
     cam.lookAt(tx, 0, tz);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    this.aimShadows(tx, tz);
     const dry = this.w.dry ? Math.min(1, (s.tick - secs(WIND.dryAt)) / secs(8)) : 0;
-    this.sun.color.set(0xffe4bd).lerp(new THREE.Color(0xffa35c), dry * 0.7);
+    this.sun.color.set(0xffe6c6).lerp(new THREE.Color(0xffa35c), dry * 0.7);
     this.screen.draw(this.scene, cam, this.clock * (1 + dry), new THREE.Vector2(right, -down), dry);
   }
 
@@ -313,8 +333,9 @@ export class BattleView {
       const first = piece?.cells.length > 1 ? Math.abs(piece.cells[1] - piece.cells[0]) !== 1 : along > 0;
       const alongZ = deck || along === 0 ? first : along > 0;
       const company = s.players[t.owner].company;
-      const obj = this.show(this.tiles, cell, `${company} ${t.iron} ${open} ${alongZ} ${t.piece}`, () =>
-        tileModel({ company, iron: t.iron, alongZ, open, variant: deck ? piece.cells.indexOf(cell) + 1 : cell % 4, deck, lifts: t.lifts }));
+      const char = t.fire < 0 || t.iron ? 0 : Math.min(3, 1 + Math.floor((t.fire / secs(FIRE.burn)) * 3)); // planks blacken as they burn
+      const obj = this.show(this.tiles, cell, `${company} ${t.iron} ${open} ${alongZ} ${t.piece} ${char}`, () =>
+        tileModel({ company, iron: t.iron, alongZ, open, variant: deck ? piece.cells.indexOf(cell) + 1 : cell % 4, deck, lifts: t.lifts, char }));
       // Planks swing up into place as they are laid.
       const wait = (t.liveAt - now) / TICKS;
       obj.visible = wait < 1;
@@ -335,6 +356,7 @@ export class BattleView {
         const grown = Math.min(1, 0.45 + t.fire / secs(2.5));
         const x = this.w.x(cell), z = this.w.z(cell);
         this.fx.flames(x, DECK_Y, z, cell, grown * (t.iron ? 0.7 : 1));
+        this.fx.glow(x, DECK_Y + 0.03, z, 0.7 * grown);
         if (Math.random() < 0.12) this.fx.smoke(x, 0.9, z, 1.5, 0.75 * (1 - t.fire / secs(FIRE.burn)) + 0.2);
       }
     }
@@ -463,7 +485,7 @@ export class BattleView {
         h.fell = 0;
         h.whole.visible = false;
         h.ruin.visible = true;
-        this.fx.burst(h.whole.position.x, 1, h.whole.position.z, 3);
+        this.fx.blast(h.whole.position.x, 0.8, h.whole.position.z);
         this.fx.splinters(h.whole.position.x, 1, h.whole.position.z, 40);
         this.shake = 1;
       }
@@ -479,7 +501,7 @@ export class BattleView {
         const t = h.fell - 0.6 - i * 0.5;
         b.visible = t > 0;
         if (t <= 0) return;
-        const spread = (i - 2) * 2.3, go = 5.2 + (i % 2) * 1.5 + Math.min(t, 40) * 0.5;
+        const spread = (i - 2) * 2.7, go = 5.2 + (i % 2) * 1.5 + Math.min(t, 40) * 0.5;
         b.position.set(h.ruin.position.x + (ox * go + spread) * 0.75, -0.1 + Math.sin(this.clock * 1.6 + i) * 0.09, h.ruin.position.z + (oz * go - spread * ox * oz) * 0.75);
         b.rotation.set(0, Math.atan2(ox, oz) + (i - 2) * 0.12, Math.sin(this.clock + i) * 0.06);
       });
