@@ -8,7 +8,8 @@ import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { Coach } from './coach';
 
-export interface BattlePlan { seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
+/** Plain data: it is stored with a saved battle. `mode` names the menu entry the battle belongs to. */
+export interface BattlePlan { mode?: string; seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
 
 /** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
 export class Battle {

@@ -12,7 +12,8 @@ src/render/   draws a World; never changes it
 src/audio/    sound and music, made from oscillators
 src/ui/       page overlay: tray, clock, icons, styles
 src/game/     one battle on screen: input, aiming help, tips, settings
-src/main.ts   menus and the frame loop
+src/menus/    every screen that covers the battle
+src/main.ts   starts battles, and the frame loop
 electron/     the desktop window
 tools/        arena (computers fight), playtest and handplay (real browser)
 ```
@@ -27,3 +28,10 @@ tools/        arena (computers fight), playtest and handplay (real browser)
 6. **Numbers go in `rules.ts`** and a change of rule goes in `DESIGN.md`.
 
 Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -x, -z. The camera looks from +x +z, so +x is down-right on screen and -z is up-right.
+
+## Adding to the menus
+
+- **A way to play** is a `Mode` in its own file in `src/menus`, added to the list in `modes.ts`. It gets a button on the main menu. `skirmish.ts` is the smallest example.
+- **A screen** is a function that fills an empty sheet. `m.open(screen)` puts it on top, `m.back()` takes it off, and coming back to a screen builds it again. `m.button`, `m.pick`, `m.slider` and `m.row` make its parts; `m.onLeave` tidies up.
+- **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between.
+- **A setting** goes in `FRESH` in `src/game/settings.ts` and in `src/menus/options.ts`. `whenSettingsChange` puts it into effect.

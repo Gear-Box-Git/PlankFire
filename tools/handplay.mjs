@@ -14,6 +14,9 @@ page.on('pageerror', e => problems.push(String(e)));
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) problems.push(what); };
 
 await page.goto(`${server.resolvedUrls.local[0]}?seed=1003`);
+await page.screenshot({ path: 'playtest-out/hand-title.png' });
+await page.getByRole('button', { name: 'Single battle' }).click();
+await page.screenshot({ path: 'playtest-out/hand-setup.png' });
 await page.getByRole('button', { name: 'Start the battle' }).click();
 await page.evaluate(() => plankfire.hold(true));
 const run = secs => page.evaluate(n => { for (let i = 0; i < n * 10; i++) plankfire.battle.frame(0.1); }, secs);
