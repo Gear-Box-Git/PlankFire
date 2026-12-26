@@ -1,5 +1,5 @@
-import { ECONOMY, secs, TICKS } from './rules';
-import type { Player, Trundler } from './state';
+import { ECONOMY, MAPS, secs, TICKS } from './rules';
+import type { Island, Player, Trundler } from './state';
 import type { World } from './world';
 
 /** Shortest walk between cells, as the cells after `from`; null if there is none. */
@@ -45,7 +45,7 @@ export function stepTrundlers(w: World) {
       continue;
     }
     // Stranded for good: it climbs down a rope and turns up at the hall again.
-    t.lost = w.supply[w.team(t.owner)][t.cell] ? 0 : t.lost + 1;
+    t.lost = w.home[t.owner][t.cell] ? 0 : t.lost + 1;
     if (t.lost > secs(ECONOMY.stranded)) {
       s.scrap[t.cell] += t.load;
       continue;
@@ -56,18 +56,21 @@ export function stepTrundlers(w: World) {
   s.trundlers = alive;
 }
 
-function wrecksInReach(w: World, team: number) {
-  return w.state.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.supply[team][i.wreck.cell]);
+/** How many of one player's trundlers work a wreck at once. */
+const crewFor = (i: Island) => ECONOMY.perWreck * (i.wreck!.max >= MAPS.great ? 2 : 1);
+
+function wrecksInReach(w: World, player: number) {
+  return w.state.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[player][i.wreck.cell]);
 }
 
 function spawn(w: World, p: Player) {
   const s = w.state;
   if (s.tick < p.spawnAt) return;
   const mine = s.trundlers.filter(t => t.owner === p.id).length;
-  const want = Math.min(ECONOMY.maxTrundlers, 1 + wrecksInReach(w, p.team).length * ECONOMY.perWreck);
+  const want = Math.min(ECONOMY.maxTrundlers, 1 + wrecksInReach(w, p.id).reduce((n, i) => n + crewFor(i), 0));
   if (mine >= want) return;
   p.spawnAt = s.tick + secs(ECONOMY.spawnEvery);
-  const door = s.map.halls[p.id].door;
+  const door = p.camps.at(-1) ?? s.map.halls[p.id].door;
   s.trundlers.push({ id: s.nextId++, owner: p.id, cell: door, next: -1, step: 0, path: [], load: 0, timer: 0, lost: 0, job: null });
 }
 
@@ -78,7 +81,7 @@ function findJob(w: World, t: Trundler) {
   for (const o of s.trundlers) {
     if (o === t || w.team(o.owner) !== team || !o.job) continue;
     if (o.job.kind === 'scrap') claimed.add(o.job.cell);
-    else crew.set(o.job.island, (crew.get(o.job.island) ?? 0) + 1);
+    else if (o.owner === t.owner) crew.set(o.job.island, (crew.get(o.job.island) ?? 0) + 1);
   }
   const scrapPath = walk(w, t.cell, c => s.scrap[c] > 0 && !claimed.has(c), team, true);
   if (scrapPath) {
@@ -87,9 +90,9 @@ function findJob(w: World, t: Trundler) {
     return;
   }
   let best: number[] | null = null, island = -1, bestLen = Infinity;
-  for (const i of wrecksInReach(w, team)) {
+  for (const i of wrecksInReach(w, t.owner)) {
     const n = crew.get(i.id) ?? 0;
-    if (n >= ECONOMY.perWreck) continue;
+    if (n >= crewFor(i)) continue;
     const path = walk(w, t.cell, c => c === i.wreck!.cell, team, false);
     if (path && path.length < bestLen) { best = path; bestLen = path.length; island = i.id; }
   }
@@ -122,7 +125,7 @@ function move(w: World, t: Trundler) {
   }
 
   if (t.load) {
-    const home = s.map.halls[t.owner].cells;
+    const home = [...s.map.halls[t.owner].cells, ...s.players[t.owner].camps];
     if (home.includes(t.cell)) {
       s.players[t.owner].timber += t.load;
       s.players[t.owner].stats.hauled += t.load;

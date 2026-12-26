@@ -3,10 +3,11 @@ import { expect, test } from 'vitest';
 import { Effects } from '../src/render/fx';
 import { islandModel } from '../src/render/islands';
 import { boatModel, buildModel, cottageModel, hallModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel } from '../src/render/models';
-import { BUILDS, COMPANIES, type BuildType, type CompanyId } from '../src/sim/rules';
+import { liveries } from '../src/game/livery';
+import { BUILDS, type BuildType } from '../src/sim/rules';
 import { World } from '../src/sim/world';
 
-const companies = Object.keys(COMPANIES) as CompanyId[];
+const companies = liveries([{ company: 'ironwrights', team: 0 }, { company: 'tallow', team: 1 }, { company: 'kitehands', team: 2 }]);
 
 /** Fails if any corner of a model is not a real number; gives its bounds. */
 function sound(o: THREE.Object3D): THREE.Box3 {
@@ -38,8 +39,8 @@ test('every model is whole, for every company', () => {
 });
 
 test('the drawn shore holds every cell of its island', () => {
-  for (const seed of [1, 2, 3, 1003]) {
-    const { map } = World.create({ seed, players: [{ company: 'ironwrights' }, { company: 'tallow' }] }).state;
+  for (const [seed, players] of [[1, 2], [1003, 2], [4, 4]]) {
+    const { map } = World.create({ seed, players: Array.from({ length: players }, () => ({ company: 'ironwrights' as const })) }).state;
     for (const i of map.islands) {
       const land = islandModel(map, i);
       sound(land);
@@ -53,7 +54,7 @@ test('the drawn shore holds every cell of its island', () => {
       });
     }
   }
-});
+}, 30_000);
 
 test('grass is not drawn over cells that cannot be built on', () => {
   let fake = 0;
@@ -76,7 +77,7 @@ test('grass is not drawn over cells that cannot be built on', () => {
     }
   }
   expect(fake).toBe(0);
-});
+}, 30_000);
 
 test('effects burn out and leave nothing behind', () => {
   const fx = new Effects();

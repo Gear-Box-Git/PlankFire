@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { BuildType, CompanyId } from '../sim/rules';
-import { COMPANIES } from '../sim/rules';
+import { colorOf, companyOf, type Livery } from '../game/livery';
+import type { BuildType } from '../sim/rules';
 import { at, Kit, scatter, shade } from './kit';
 
 /** Every solid thing in the game, built from simple shapes in code. All facing +x. */
@@ -16,12 +16,12 @@ function once(key: string, make: () => THREE.Group): THREE.Group {
   return g.clone(); // meshes are copied, geometry is shared
 }
 
-export interface TileLook { company: CompanyId; iron: boolean; alongZ: boolean; open: number; variant: number; deck: boolean; lifts: boolean; char: number }
+export interface TileLook { company: Livery; iron: boolean; alongZ: boolean; open: number; variant: number; deck: boolean; lifts: boolean; char: number }
 
 /** One tile of bridge. `open` has a bit for each side with nothing joined to it (+x, +z, -x, -z). */
 export function tileModel(l: TileLook): THREE.Group {
   return once(`tile ${Object.values(l)}`, () => {
-    const k = new Kit(), r = scatter(l.variant * 77 + 5), team = COMPANIES[l.company].color;
+    const k = new Kit(), r = scatter(l.variant * 77 + 5), team = colorOf(l.company);
     const swap = l.alongZ;
     const put = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, tilt = 0) =>
       swap ? k.box(d, h, w, z, y, x, c, [0, tilt, 0]) : k.box(w, h, d, x, y, z, c, [0, tilt, 0]);
@@ -122,9 +122,9 @@ function walls(k: Kit, w: number, h: number, d: number, x: number, z: number) {
 const roofPaint = (team: number) => new THREE.Color(team).lerp(new THREE.Color(0x9a9a8c), 0.12).multiplyScalar(1.1).getHex();
 
 /** The Great Hall fills 2 x 3 tiles, long side along z, with a cottage at each end of the yard. */
-export function hallModel(company: CompanyId, ruined = false): THREE.Group {
+export function hallModel(company: Livery, ruined = false): THREE.Group {
   return once(`hall ${company} ${ruined}`, () => {
-    const k = new Kit(), team = COMPANIES[company].color;
+    const k = new Kit(), team = colorOf(company);
     if (ruined) {
       k.box(1.7, 0.4, 2.8, 0, 0.2, 0, 0x55504c);
       k.box(1.4, 0.1, 2.5, 0, 0.42, 0, 0x1c1614);
@@ -141,19 +141,19 @@ export function hallModel(company: CompanyId, ruined = false): THREE.Group {
   });
 }
 
-export function cottageModel(company: CompanyId): THREE.Group {
+export function cottageModel(company: Livery): THREE.Group {
   return once(`cottage ${company}`, () => {
     const k = new Kit();
     walls(k, 0.75, 0.55, 0.95, 0, 0);
-    hull(k, 0.85, 0.58, 0.55, 0, 0.46, 0, roofPaint(COMPANIES[company].color));
+    hull(k, 0.85, 0.58, 0.55, 0, 0.46, 0, roofPaint(colorOf(company)));
     return k.build();
   });
 }
 
 /** The little boats the losing town sails away in. */
-export function boatModel(company: CompanyId): THREE.Group {
+export function boatModel(company: Livery): THREE.Group {
   return once(`boat ${company}`, () => {
-    const k = new Kit(), team = COMPANIES[company].color;
+    const k = new Kit(), team = colorOf(company);
     hull(k, 0.95, 0.52, 0.5, 0, 0.3, 0, shade(team, 1.15), -1);
     for (const [q, w] of [[-0.55, 0.62], [-0.3, 0.86], [0, 0.94], [0.3, 0.86], [0.55, 0.62]]) k.box(w, 0.04, 0.28, 0, 0.12, q, 0x6b3a22);
     for (const q of [-0.4, 0.35]) k.box(0.9, 0.05, 0.12, 0, 0.27, q, 0xa06c3a);
@@ -234,9 +234,9 @@ export function logsModel(): THREE.Group {
   });
 }
 
-export function trundlerModel(company: CompanyId): THREE.Group {
+export function trundlerModel(company: Livery): THREE.Group {
   return once(`trundler ${company}`, () => {
-    const k = new Kit(), team = COMPANIES[company].color;
+    const k = new Kit(), team = colorOf(company);
     for (let i = 0; i < 5; i++) {
       const r = [0.13, 0.18, 0.2, 0.18, 0.12][i];
       k.tube(r, r, 0.095, -0.2 + i * 0.095, 0.19, 0, i % 2 ? 0x3a2a1e : team, [0, 0, Math.PI / 2], 9);
@@ -248,17 +248,17 @@ export function trundlerModel(company: CompanyId): THREE.Group {
   });
 }
 
-export function personModel(company: CompanyId): THREE.Group {
+export function personModel(company: Livery): THREE.Group {
   return once(`person ${company}`, () => {
-    const k = new Kit(), team = COMPANIES[company].color;
+    const k = new Kit(), team = colorOf(company);
     k.tube(0.1, 0.17, 0.34, 0, 0.17, 0, team, [0, 0, 0], 9);
     k.ball(0.12, 0, 0.3, 0, team, 1, false, 7);
     k.ball(0.095, 0.01, 0.43, 0, 0xe2b48a, 1, false, 7);
     for (const z of [-0.15, 0.15]) k.tube(0.035, 0.04, 0.2, 0.05, 0.32, z, team, [z > 0 ? 0.7 : -0.7, 0, -0.5], 5);
-    if (company === 'ironwrights') {
+    if (companyOf(company) === 'ironwrights') {
       k.tube(0.21, 0.23, 0.035, 0, 0.5, 0, 0xe9dfc6, [0, 0, 0], 12);
       k.tube(0.05, 0.11, 0.12, 0, 0.56, 0, 0xe9dfc6, [0, 0, 0], 9);
-    } else if (company === 'tallow') {
+    } else if (companyOf(company) === 'tallow') {
       k.ball(0.115, 0, 0.49, 0, shade(team, 0.95), 0.8, false, 7);
       k.ball(0.035, 0, 0.6, 0, 0x8a4a2a, 1, false, 5);
     } else {
@@ -270,9 +270,9 @@ export function personModel(company: CompanyId): THREE.Group {
 }
 
 /** A build in two parts: the base stays put; the part named 'turret' swings and recoils. */
-export function buildModel(type: BuildType, company: CompanyId): THREE.Group {
+export function buildModel(type: BuildType, company: Livery): THREE.Group {
   const out = new THREE.Group();
-  const team = COMPANIES[company].color;
+  const team = colorOf(company);
   const base = once(`${type} base ${company}`, () => {
     const k = new Kit();
     if (type === 'swivel') {

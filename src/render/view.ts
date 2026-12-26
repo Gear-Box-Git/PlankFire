@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BUILDS, ECONOMY, FIRE, secs, TICKS, WIND } from '../sim/rules';
+import { liveries, type Livery } from '../game/livery';
+import { BUILDS, ECONOMY, FIRE, MAPS, secs, TICKS } from '../sim/rules';
 import type { Build, Dir, SimEvent, Shot } from '../sim/state';
 import type { World } from '../sim/world';
 import { Effects } from './fx';
@@ -89,17 +90,19 @@ export class BattleView {
     this.fx.clear();
     this.shake = 0;
     this.wrecks = []; this.halls = []; this.people = [];
+    this.dress = liveries(w.state.players);
     this.land = new THREE.Group();
     this.scene.add(this.land);
     this.buildLand();
     this.placeSun();
     for (const shot of w.state.shots) this.loose(shot); // a saved battle may have some in the air
   }
+  private dress: Livery[] = [];
   private land: THREE.Group | null = null;
   private shores: THREE.Object3D[] = []; // islands are the only models made afresh for each map
 
   private buildLand() {
-    const { map, players } = this.w.state, land = this.land!;
+    const { map } = this.w.state, land = this.land!;
     for (const i of map.islands) {
       const shore = islandModel(map, i);
       this.shores.push(shore);
@@ -109,10 +112,12 @@ export class BattleView {
         const cx = this.w.x(i.wreck.cell), cz = this.w.z(i.wreck.cell);
         hulk.position.set(cx, 0, cz);
         hulk.rotation.y = -0.1 + (i.id % 3) * 0.1;
+        const big = i.wreck.max >= MAPS.great ? 1.75 : 1;
+        hulk.scale.setScalar(big);
         land.add(hulk);
         const logs = [[-0.95, 1.0, 0.4], [-0.35, 1.3, 0.9], [-1.5, 0.75, 0.1], [0.35, 1.35, 1.3]].map(([x, z, t]) => {
           const l = logsModel();
-          l.position.set(cx + x, 0, cz + z);
+          l.position.set(cx + x * big, 0, cz + z * big);
           l.rotation.y = t;
           land.add(l);
           return l;
@@ -121,7 +126,7 @@ export class BattleView {
       }
     }
     map.halls.forEach((h, p) => {
-      const company = players[p].company;
+      const company = this.dress[p];
       const x = h.cells.reduce((s, c) => s + this.w.x(c), 0) / h.cells.length;
       const z = h.cells.reduce((s, c) => s + this.w.z(c), 0) / h.cells.length;
       const put = (o: THREE.Object3D, px: number, pz: number, yaw = 0) => { o.position.set(px, 0, pz); o.rotation.y = yaw; land.add(o); return o; };
@@ -130,9 +135,9 @@ export class BattleView {
       const ruin = put(hallModel(company, true), x, z, Math.PI / 2);
       ruin.visible = false;
       this.halls.push({ whole: put(hallModel(company), x, z, Math.PI / 2), ruin, cottages, boats, fell: -1 });
-      const side = x > map.size / 2 ? -1 : 1;
+      const side = x > map.size / 2 ? -1 : 1, front = z > map.size / 2 ? 1 : -1;
       for (const [dx, dz] of [[2.2, 0.3], [1.9, 1.5]]) {
-        const person = put(personModel(company), x + side * dx, z - side * dz, side > 0 ? 0.6 : 3.7);
+        const person = put(personModel(company), x + side * dx, z - front * dz, side > 0 ? 0.6 : 3.7);
         this.people.push(person);
       }
     });
@@ -260,7 +265,7 @@ export class BattleView {
     if (this.ghostBuild && this.ghostBuild.key !== key) { this.overlay.remove(this.ghostBuild.obj); this.ghostBuild = null; }
     if (g?.build) {
       if (!this.ghostBuild) {
-        const obj = buildModel(g.build.type, this.w.state.players[g.build.owner].company);
+        const obj = buildModel(g.build.type, this.dress[g.build.owner]);
         const mat = new THREE.MeshBasicMaterial({ color: g.ok ? 0x66f6ff : 0xff4a36, transparent: true, opacity: 0.75 });
         obj.traverse(o => { if (o instanceof THREE.Mesh) { o.material = mat; o.castShadow = false; } });
         this.ghostBuild = { key, obj };
@@ -299,7 +304,7 @@ export class BattleView {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.aimShadows(tx, tz);
-    const dry = this.w.dry ? Math.min(1, (s.tick - secs(WIND.dryAt)) / secs(8)) : 0;
+    const dry = this.w.dry ? Math.min(1, (s.tick - this.w.dryAt) / secs(8)) : 0;
     this.sun.color.set(0xffe6c6).lerp(new THREE.Color(0xffa35c), dry * 0.7);
     this.screen.draw(this.scene, cam, this.clock * (1 + dry), new THREE.Vector2(right, -down), dry);
   }
@@ -332,7 +337,7 @@ export class BattleView {
       const deck = piece?.type === 'deck' && piece.cells.indexOf(cell) > 0;
       const first = piece?.cells.length > 1 ? Math.abs(piece.cells[1] - piece.cells[0]) !== 1 : along > 0;
       const alongZ = deck || along === 0 ? first : along > 0;
-      const company = s.players[t.owner].company;
+      const company = this.dress[t.owner];
       const char = t.fire < 0 || t.iron ? 0 : Math.min(3, 1 + Math.floor((t.fire / secs(FIRE.burn)) * 3)); // planks blacken as they burn
       const obj = this.show(this.tiles, cell, `${company} ${t.iron} ${open} ${alongZ} ${t.piece} ${char}`, () =>
         tileModel({ company, iron: t.iron, alongZ, open, variant: deck ? piece.cells.indexOf(cell) + 1 : cell % 4, deck, lifts: t.lifts, char }));
@@ -367,8 +372,8 @@ export class BattleView {
     for (const [cell, shown] of this.builds) if (!s.builds[cell]) { this.scene.remove(shown.obj); this.builds.delete(cell); }
     for (const b of s.builds) {
       if (!b) continue;
-      const company = s.players[b.owner].company;
-      const obj = this.show(this.builds, b.cell, `${b.id}`, () => this.crewed(b, company));
+      const company = this.dress[b.owner];
+      const obj = this.show(this.builds, b.cell, `${b.id} ${b.owner}`, () => this.crewed(b, company));
       const rule = BUILDS[b.type];
       const left = Math.max(0, (b.readyAt - now) / secs(rule.time));
       const y = this.floor(b.cell);
@@ -414,7 +419,7 @@ export class BattleView {
       seen.add(t.id);
       let v = this.walkers.get(t.id);
       if (!v) {
-        v = { body: trundlerModel(s.players[t.owner].company), logs: logsModel(), yaw: 0 };
+        v = { body: trundlerModel(this.dress[t.owner]), logs: logsModel(), yaw: 0 };
         this.walkers.set(t.id, v);
         this.scene.add(v.body, v.logs);
       }
@@ -472,7 +477,7 @@ export class BattleView {
       } else if (s.scrap[c] <= 0 && has) { this.scene.remove(has); this.scrap.delete(c); }
     }
     this.halls.forEach((h, p) => {
-      const { hall, alive } = s.players[p];
+      const { alive } = s.players[p], hall = (s.players[p].hall / s.players[p].full) * 100;
       const burn = (o: THREE.Object3D, y: number, strength: number, seed: number) => {
         this.fx.flames(o.position.x, y, o.position.z, seed, strength);
         if (Math.random() < 5.5 * dt) this.fx.smoke(o.position.x, y + 1, o.position.z, 1.7, 0.6);

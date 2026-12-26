@@ -11,6 +11,8 @@ export interface Island {
   x: number; z: number; r: number;
   /** Outline wobble, used for both the cells and the drawing so they agree. */
   wobble: [number, number, number];
+  /** Lies on a middle line of the map, so its outline is its own mirror image. */
+  even?: boolean;
   home: number; // player id, or -1
   wreck: { cell: number; timber: number; max: number } | null;
 }
@@ -80,21 +82,36 @@ export interface Shot {
 
 export interface HandSlot { piece: PieceType | null; dealAt: number }
 
+/** What is different for one player in this match. Missions use it; everyone else plays by the usual rules. */
+export interface Limits {
+  pieces?: Partial<Record<PieceType, number>>; // times the usual chance of being dealt each piece; 0 is never
+  builds?: BuildType[]; // the only things they may build
+  trickle?: number; // seconds for each timber the hall gives by itself; 0 is none at all
+  chain?: boolean; // every span must start from the newest one, or from an island it touches
+}
+
+/** Rules that are different for everyone in this match, in place of the numbers in rules.ts. Times are in seconds. */
+export interface Twist { dryAt?: number; emberAt?: number; dewUntil?: number; scrap?: number }
+
 export interface Player {
   id: number;
   team: number;
   company: CompanyId;
   timber: number;
   hall: number;
+  full: number; // the hall's strength at the start
   alive: boolean;
   hand: HandSlot[];
   spawnAt: number;
+  limits: Limits;
+  camps: number[]; // cells on islands that serve as well as the hall for supply and for timber
   stats: { laid: number; built: number; hauled: number; lost: number; burnt: number };
 }
 
 /** The whole match. Plain data only: it is saved, hashed and compared as JSON. */
 export interface State {
   tick: number;
+  twist: Twist;
   rng: RngState;
   nextId: number;
   map: GameMap;
@@ -114,7 +131,8 @@ export type Command =
   | { do: 'build'; type: BuildType; cell: number; dir: Dir }
   | { do: 'axe'; cell: number } // pull down a build, or cut a tile
   | { do: 'torch'; cell: number } // set your own plank alight
-  | { do: 'lift'; cell: number }; // raise or lower a drawbridge
+  | { do: 'lift'; cell: number } // raise or lower a drawbridge
+  | { do: 'give'; to: number; amount: number }; // hand timber to a partner
 
 /** Things that happened this tick, for drawing and sound. Never read back by the simulation. */
 export type SimEvent =
@@ -132,6 +150,8 @@ export type SimEvent =
   | { e: 'splat'; cell: number; owner: number }
   | { e: 'cutoff'; cell: number; owner: number }
   | { e: 'hallhit'; player: number; hp: number }
-  | { e: 'hallfell'; player: number }
+  /** `heir` is the partner who takes over the bridges and guns, or -1 if they fall. */
+  | { e: 'hallfell'; player: number; heir: number }
+  | { e: 'gift'; from: number; to: number; amount: number }
   | { e: 'dry' }
   | { e: 'over'; winner: number };
