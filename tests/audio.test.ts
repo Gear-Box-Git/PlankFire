@@ -72,7 +72,9 @@ describe('the band', () => {
         const notes = Array.from({ length: length(TUNES[id]) }, (_, b) => arrange(TUNES[id], b, 1, heat)).flat(), players = new Set(notes.map(n => n.who)).size;
         expect(players, `${id} at ${heat}`).toBeGreaterThanOrEqual(before);
         expect(notes.length, `${id} at ${heat}`).toBeGreaterThan(count);
-        const power = notes.reduce((n, q) => n + q.gain ** 2 * Math.min(q.len, 4), 0);
+        // Bowed and blown notes last; plucked and struck ones are mostly over at once.
+        const holds = ['fiddle', 'viol', 'whistle', 'drone'];
+        const power = notes.reduce((n, q) => n + q.gain ** 2 * (holds.includes(q.who) ? q.len : 1), 0);
         expect(power, `${id} at ${heat}`).toBeGreaterThan(loud);
         before = players; count = notes.length; loud = power;
       }
