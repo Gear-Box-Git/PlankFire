@@ -37,9 +37,23 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 
 Every key but the arrows, `Space` and `Esc` can be changed under Settings.
 
-## What is here so far
+New here? Choose **Campaign**. The first three missions teach the game by letting you play it.
 
-This is an early version: one battle against the computer, on a fresh map each time, with three companies and three strengths of rival. The first eleven of the 18 campaign missions are here too. The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
+## What is in it
+
+- **A campaign of 18 missions**, each a battle with a twist, at three levels. A mission you have tried can be skipped.
+- **Single battles** against the computer: 1 against 1, 2 against 2 with shared bridges, or a four-way war, on fresh mirrored maps of four kinds.
+- **The same three battles with other people**, online.
+- **Three companies.** The Ironwrights build in iron, the Tallow Company fights with fire, and the Kitehands bomb from the air.
+- **Saving.** The battle you are in is kept when you leave or close the game, and you can save others from the pause menu.
+
+## Known gaps
+
+- No person has yet judged the balance or the difficulty. Programs have won all 18 missions, each through the real mouse and keys, most of them on Gentle. How that feels to a newcomer is still to be found out.
+- An early lead is often decisive: between equal computers, whoever is ahead a third of the way in wins about three times in four, or more.
+- Shooting starts in the first minute, sooner than the design wanted. A quarter to nearly half of even battles last until both halls burn down, from 17 minutes on.
+- Online play has been tested between windows on one machine, not between two homes.
+- Windows only, and not signed. There is no Mac or Linux download, though the game runs in a browser from its source.
 
 ## Playing with others
 

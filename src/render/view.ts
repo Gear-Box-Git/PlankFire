@@ -34,6 +34,8 @@ export class BattleView {
   readonly fx = new Effects();
   private kites = new KiteView();
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  /** The same camera without the shaking, so that a click lands where it was aimed even beside an explosion. */
+  private steadyCamera = this.camera.clone();
   /** Where the camera looks, in tiles. */
   readonly look = new THREE.Vector2();
   zoom = 1;
@@ -188,7 +190,7 @@ export class BattleView {
   /** The cell under a point of the window (0..1 across and down), or -1. */
   pick(u: number, v: number): number {
     const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), this.camera);
+    ray.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), this.steadyCamera);
     const t = -(ray.ray.origin.y - DECK_Y * HIGH) / ray.ray.direction.y;
     const p = ray.ray.at(t, new THREE.Vector3());
     const x = Math.round(p.x), z = Math.round(p.z);
@@ -197,7 +199,7 @@ export class BattleView {
 
   /** Where a cell appears in the window, as fractions. */
   project(cell: number, y = 0.5): { u: number; v: number } {
-    const p = new THREE.Vector3(this.w.x(cell), y, this.w.z(cell)).project(this.camera);
+    const p = new THREE.Vector3(this.w.x(cell), y, this.w.z(cell)).project(this.steadyCamera);
     return { u: (p.x + 1) / 2, v: (1 - p.y) / 2 };
   }
 
@@ -303,14 +305,20 @@ export class BattleView {
     cam.zoom = this.zoom;
     const px = (cam.top - cam.bottom) / this.zoom / this.screen.height;
     this.shake = Math.max(0, this.shake - dt * 2.2);
-    const jig = () => (Math.random() - 0.5) * (this.steady ? 0 : this.shake) * 0.5;
-    const right = (this.look.x - this.look.y) * Math.SQRT1_2 + jig(), down = (this.look.x + this.look.y) * Math.SQRT1_2 * Math.sin(PITCH) + jig();
-    const r = Math.round(right / px) * px, d = Math.round(down / px) * px / Math.sin(PITCH);
-    const tx = (r + d) * Math.SQRT1_2, tz = (d - r) * Math.SQRT1_2;
-    cam.position.set(tx + 60 * Math.cos(PITCH) * Math.sin(YAW), 60 * Math.sin(PITCH), tz + 60 * Math.cos(PITCH) * Math.cos(YAW));
-    cam.lookAt(tx, 0, tz);
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
+    const stand = (jig: () => number) => {
+      const right = (this.look.x - this.look.y) * Math.SQRT1_2 + jig(), down = (this.look.x + this.look.y) * Math.SQRT1_2 * Math.sin(PITCH) + jig();
+      const r = Math.round(right / px) * px, d = Math.round(down / px) * px / Math.sin(PITCH);
+      const tx = (r + d) * Math.SQRT1_2, tz = (d - r) * Math.SQRT1_2;
+      cam.position.set(tx + 60 * Math.cos(PITCH) * Math.sin(YAW), 60 * Math.sin(PITCH), tz + 60 * Math.cos(PITCH) * Math.cos(YAW));
+      cam.lookAt(tx, 0, tz);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      return { right, down, tx, tz };
+    };
+    let at = stand(() => 0);
+    this.steadyCamera.copy(cam);
+    if (this.shake > 0 && !this.steady) at = stand(() => (Math.random() - 0.5) * this.shake * 0.5);
+    const { right, down, tx, tz } = at;
     this.aimShadows(tx, tz);
     const dry = this.w.dry ? Math.min(1, (s.tick - this.w.dryAt) / secs(8)) : 0;
     this.sun.color.set(0xffe6c6).lerp(new THREE.Color(0xffa35c), dry * 0.7);

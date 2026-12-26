@@ -14,7 +14,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 .halls { position: absolute; bottom: 14px; display: flex; flex-direction: column-reverse; gap: 6px; } .halls.ours { left: 14px; } .halls.others { right: 14px; }
 .hall { width: 190px; font-weight: 800; font-size: 19px; line-height: 1.35; text-align: left; padding: 8px 14px; }
-.hall b { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 800; }
+.hall b { display: inline-block; max-width: 124px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 800; }
 .hall:hover:not(:disabled) { filter: brightness(1.15); } .hall.gone { opacity: .55; }
 .give { padding: 3px 10px; font-size: 15px; } .give.poor { opacity: .5; }
 .hall small { display: block; font-size: 15px; font-weight: 700; min-height: 20px; }
@@ -60,7 +60,7 @@ button:disabled { opacity: .45; cursor: default; }
 .sheet h3 { margin: 12px 0 2px; font-size: 17px; }
 kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(--brass); padding: 0 5px; background: var(--wood); }
 .version { font-size: 14px; opacity: .8; }
-@container (max-width: 1430px) { .halls { bottom: 118px; } .hall { width: 160px; } .hall b { max-width: 76px; } .tray { max-width: 98cqw; } .tip { bottom: 118px; max-width: 46cqw; } }
+@container (max-width: 1430px) { .halls { bottom: 118px; } .hall { width: 174px; } .hall b { max-width: 106px; } .tray { max-width: 98cqw; } .tip { bottom: 118px; max-width: 46cqw; } }
 @container (max-width: 1090px) { .card { width: 60px; } .card.tool { width: 44px; } .card svg { width: 48px; } .tray { gap: 3px; } }
 
 .sheet .big small { display: block; font-size: 15px; font-weight: 700; opacity: .85; }

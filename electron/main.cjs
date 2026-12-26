@@ -51,4 +51,12 @@ function watch(win) {
   }, 15000);
 }
 
+// Opening the game twice brings the first window forward.
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
 app.on('window-all-closed', () => app.quit());

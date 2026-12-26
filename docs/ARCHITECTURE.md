@@ -17,7 +17,7 @@ src/net/      playing with other people: rooms, lines, keeping copies in step
 src/menus/    every screen that covers the battle
 src/main.ts   starts battles, and the frame loop
 electron/     the desktop window
-tools/        arena (computers fight), playtest and handplay (real browser), listen and hear (sound)
+tools/        arena (computers fight), playtest, handplay and matchplay (real browser), listen and hear (sound)
 ```
 
 ## Rules that keep areas apart
@@ -71,3 +71,7 @@ Maps come from `buildMap(plan, rng)`. `mirror: 'turn'` makes two sides, `'cross'
 **When somebody goes.** If the host goes, the next person in the list takes over and `term` goes up by one; whoever has the highest term is right. In a duel the battle waits 30 seconds for them and is then won. In larger battles the computer takes the seat until they come back, on the same line or by typing the code again. `tests/storm.test.ts` breaks lines at random and checks that everyone ends up in one battle.
 
 `node tools/twoplay.mjs` (after `npm run build`) plays two real windows against each other. With `--public` they meet the way players do; the Online play workflow runs both.
+
+## Playing it from outside
+
+`node tools/matchplay.mjs`, after a build, plays whole matches through the page: a computer decides, but every order is given with real keys and clicks, and halfway it saves, starts the game again and goes on. It fails if an order cannot be given by hand. `node tools/matchplay.mjs mission powder-row` plays a mission; puzzles follow a plan written in the tool.
