@@ -62,6 +62,7 @@ export class Menus {
   /** Close the top screen. Under the last one is the battle. */
   back() {
     if (this.pile.length === 1 && this.atHome) return;
+    if (this.pile.length === 1 && this.host.battle().shown) return this.home(); // the end screen: there is no battle to go back to
     this.pile.pop();
     this.draw();
     if (!this.cover) this.host.battle().paused = false;

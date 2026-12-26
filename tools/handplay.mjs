@@ -82,6 +82,8 @@ await page.screenshot({ path: 'playtest-out/hand-fall.png' });
 await page.getByRole('heading', { name: 'You win' }).waitFor({ timeout: 8000 });
 await page.screenshot({ path: 'playtest-out/hand-end.png' });
 check('the end screen appears', true);
+await page.keyboard.press('Escape');
+check('Esc leaves it for the main menu', await page.getByRole('heading', { name: 'Plankfire' }).isVisible());
 console.log(problems.length ? `PROBLEMS\n${problems.join('\n')}` : 'all good');
 await browser.close();
 await server.close();
