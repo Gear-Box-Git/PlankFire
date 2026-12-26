@@ -7,6 +7,8 @@ import { World } from '../sim/world';
 import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { Coach } from './coach';
+import type { SavedBattle } from './saves';
+import { settings } from './settings';
 import { escapeHtml, sides, type Side } from './sides';
 
 /** One side of a battle. With a `level` the computer plays it; without one, a person does. */
@@ -34,13 +36,22 @@ export interface BattlePlan {
   watch?: boolean;
 }
 
+/** Not `crypto.randomUUID`: that is missing on plain http, which people use at home. */
+export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
 /** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
 export class Battle {
+  /** Names this battle across saving and loading. */
+  readonly id: string;
   readonly world: World;
   readonly hud: Hud;
   tool: Tool = null;
   paused = false;
   over = false;
+  /** A menu lies over the battle, so keys are not for us. */
+  covered = false;
+  /** Called the moment the battle is decided, some seconds before the end screen. */
+  onOver: ((won: boolean) => void) | null = null;
   /** The end screen has been shown. */
   shown = false;
   speed = 1;
@@ -62,12 +73,14 @@ export class Battle {
   /** The player at this screen. */
   readonly me: number;
 
-  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void) {
+  constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void, saved?: SavedBattle) {
+    this.id = saved?.id ?? newId();
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
-    this.world = World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
+    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
     view.setWorld(this.world);
-    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed)] : []));
+    let mind = 0;
+    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, {
       visit: p => this.visit(p),
@@ -76,10 +89,19 @@ export class Battle {
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
-    this.coach = plan.coach && !plan.watch ? new Coach(this.hud.coach) : null;
+    this.coach = plan.coach && !plan.watch && !settings.taught ? new Coach(this.hud.coach) : null;
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
+    if (saved) { view.look.set(...saved.look); view.zoom = saved.zoom; this.speed = saved.speed; }
     this.listen(onPause);
+  }
+
+  /** This battle as plain data, to go on with later. */
+  save(): SavedBattle {
+    return structuredClone({
+      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory),
+      look: [this.view.look.x, this.view.look.y] as [number, number], zoom: this.view.zoom, speed: this.speed,
+    });
   }
 
   /** Look at somebody's hall, a little toward the middle of the map. */
@@ -109,9 +131,9 @@ export class Battle {
     const on = <K extends keyof WindowEventMap>(t: K, f: (e: WindowEventMap[K]) => void, target: EventTarget = window, passive = true) =>
       target.addEventListener(t, f as EventListener, { signal: this.off.signal, passive });
     on('keydown', e => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over) return;
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || this.over || this.covered) return;
       const k = e.key.toLowerCase();
-      if (k === 'escape') { if (this.tool) this.choose(null); else onPause(); return; }
+      if (k === 'escape') { if (e.repeat) return; if (this.tool) this.choose(null); else onPause(); return; }
       if ((k === 'p' || k === ' ') && !e.repeat) { onPause(); return; }
       if (this.paused) return;
       this.keys.add(k);
@@ -255,6 +277,7 @@ export class Battle {
   private finish(won: boolean, fell: number) {
     if (this.over) return;
     this.over = true;
+    this.onOver?.(won);
     this.choose(null);
     const w = this.world, hall = w.state.map.halls[fell].cells[2];
     this.view.look.set(w.x(hall), w.z(hall));
