@@ -11,6 +11,8 @@ export interface Island {
   x: number; z: number; r: number;
   /** Outline wobble, used for both the cells and the drawing so they agree. */
   wobble: [number, number, number];
+  /** Lies on a middle line of the map, so its outline is its own mirror image. */
+  even?: boolean;
   home: number; // player id, or -1
   wreck: { cell: number; timber: number; max: number } | null;
 }
@@ -114,7 +116,8 @@ export type Command =
   | { do: 'build'; type: BuildType; cell: number; dir: Dir }
   | { do: 'axe'; cell: number } // pull down a build, or cut a tile
   | { do: 'torch'; cell: number } // set your own plank alight
-  | { do: 'lift'; cell: number }; // raise or lower a drawbridge
+  | { do: 'lift'; cell: number } // raise or lower a drawbridge
+  | { do: 'give'; to: number; amount: number }; // hand timber to a partner
 
 /** Things that happened this tick, for drawing and sound. Never read back by the simulation. */
 export type SimEvent =
@@ -132,6 +135,8 @@ export type SimEvent =
   | { e: 'splat'; cell: number; owner: number }
   | { e: 'cutoff'; cell: number; owner: number }
   | { e: 'hallhit'; player: number; hp: number }
-  | { e: 'hallfell'; player: number }
+  /** `heir` is the partner who takes over the bridges and guns, or -1 if they fall. */
+  | { e: 'hallfell'; player: number; heir: number }
+  | { e: 'gift'; from: number; to: number; amount: number }
   | { e: 'dry' }
   | { e: 'over'; winner: number };
