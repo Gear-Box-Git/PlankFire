@@ -1,20 +1,22 @@
 import type { SimEvent } from '../sim/state';
 import type { World } from '../sim/world';
+import { kbd, type Action } from './keys';
 import { saveSettings, settings } from './settings';
 
+/** `{axe}` in a text becomes the key for that action: see keys.ts. */
 interface Lesson { title: string; text: string; done: (w: World, me: number) => boolean }
 
 const reached = (w: World, me: number) => w.state.map.islands.some(i => i.wreck && w.supply[w.team(me)][i.wreck.cell]);
 
 const LESSONS: Lesson[] = [
-  { title: 'Lay a span', text: 'Pick one of the three pieces below, then click in the sky beside your island. <kbd>R</kbd> turns it.', done: (w, me) => w.state.players[me].stats.laid > 0 },
-  { title: 'Reach a shipwreck', text: 'Timber is your only money. Build to the nearest wreck. Drag, or use <kbd>W A S D</kbd>, to look around. The wheel zooms.', done: reached },
+  { title: 'Lay a span', text: 'Pick one of the three pieces below, then click in the sky beside your island. {turn} turns it.', done: (w, me) => w.state.players[me].stats.laid > 0 },
+  { title: 'Reach a shipwreck', text: 'Timber is your only money. Build to the nearest wreck. Drag, or use {up} {left} {down} {right}, to look around. The wheel zooms.', done: reached },
   { title: 'Plant a gun', text: 'Your trundlers will bring timber home. Spend 2 on a Swivel, on a bridge or island, facing where your rival will come from.', done: (w, me) => w.state.builds.some(b => b?.owner === me && b.type === 'swivel') },
   { title: 'Push toward their hall', text: 'Bridges burn, so keep a Pump near your guns. Long Toms hit hard but only straight ahead: come at them from the side. Burn the rival hall to win.', done: w => w.state.tick > 20 * 60 * 7 },
 ];
 
 const WARNINGS: Partial<Record<SimEvent['e'], [string, string]>> = {
-  ignite: ['Fire!', 'It takes the next plank every 3 seconds. Take the Axe (<kbd>X</kbd>) and cut a plank ahead of it, or build a Pump close by.'],
+  ignite: ['Fire!', 'It takes the next plank every 3 seconds. Take the Axe ({axe}) and cut a plank ahead of it, or build a Pump close by.'],
   cutoff: ['Cut off', 'Guns with no bridge back to your hall have 10 shots left. Join them up again, or keep a Magazine beside them.'],
 };
 
@@ -30,7 +32,7 @@ export class Coach {
   private show(title: string, text: string) {
     this.box.hidden = false;
     this.box.classList.add('live');
-    this.box.innerHTML = `<b>${title}</b>${text}<br>`;
+    this.box.innerHTML = `<b>${title}</b>${text.replace(/\{(\w+)\}/g, (_, a) => kbd(a as Action))}<br>`;
     const skip = document.createElement('button');
     skip.textContent = 'Hide tips';
     skip.onclick = () => { this.quiet = true; this.box.hidden = true; settings.taught = true; saveSettings(); };

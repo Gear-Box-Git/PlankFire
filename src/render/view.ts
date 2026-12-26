@@ -35,6 +35,8 @@ export class BattleView {
   zoom = 1;
   pixel = 2;
   shake = 0;
+  /** Never shake the picture. */
+  steady = false;
 
   private screen: Screen;
   private scene = new THREE.Scene();
@@ -91,6 +93,7 @@ export class BattleView {
     this.scene.add(this.land);
     this.buildLand();
     this.placeSun();
+    for (const shot of w.state.shots) this.loose(shot); // a saved battle may have some in the air
   }
   private dress: Livery[] = [];
   private land: THREE.Group | null = null;
@@ -183,6 +186,14 @@ export class BattleView {
     this.look.y = Math.min(n, Math.max(0, this.look.y));
   }
 
+  /** Put a shot in the air. */
+  private loose(shot: Shot) {
+    const kind = BALLS[shot.type === 'firepot' ? 'pitch' : shot.type === 'longtom' ? 'big' : 'small'];
+    const ball = new THREE.Mesh(kind.shape, kind.skin);
+    this.scene.add(ball);
+    this.shots.set(shot.id, { obj: ball, shot, dots: 0 });
+  }
+
   handle(events: SimEvent[]) {
     const s = this.w.state;
     for (const e of events) {
@@ -194,10 +205,7 @@ export class BattleView {
         if (b) this.recoil.set(b.id, 1);
         if (e.shot.type === 'firepot') this.fx.muzzle(fx, 1, fz, 0, 0, 1.1);
         else this.fx.muzzle(fx + dx * (e.shot.type === 'longtom' ? 1.05 : 0.75), 0.68, fz + dz * (e.shot.type === 'longtom' ? 1.05 : 0.75), dx, dz, e.shot.type === 'longtom' ? 1.5 : 0.8);
-        const kind = BALLS[e.shot.type === 'firepot' ? 'pitch' : e.shot.type === 'longtom' ? 'big' : 'small'];
-        const ball = new THREE.Mesh(kind.shape, kind.skin);
-        this.scene.add(ball);
-        this.shots.set(e.shot.id, { obj: ball, shot: e.shot, dots: 0 });
+        this.loose(e.shot);
       } else if (e.e === 'hit') {
         const big = e.type === 'swivel' ? 0.45 : e.type === 'longtom' ? 0.95 : 0.8;
         this.fx.burst(x, 0.4, z, big);
@@ -268,7 +276,7 @@ export class BattleView {
     cam.zoom = this.zoom;
     const px = (cam.top - cam.bottom) / this.zoom / this.screen.height;
     this.shake = Math.max(0, this.shake - dt * 2.2);
-    const jig = () => (Math.random() - 0.5) * this.shake * 0.5;
+    const jig = () => (Math.random() - 0.5) * (this.steady ? 0 : this.shake) * 0.5;
     const right = (this.look.x - this.look.y) * Math.SQRT1_2 + jig(), down = (this.look.x + this.look.y) * Math.SQRT1_2 * Math.sin(PITCH) + jig();
     const r = Math.round(right / px) * px, d = Math.round(down / px) * px / Math.sin(PITCH);
     const tx = (r + d) * Math.SQRT1_2, tz = (d - r) * Math.SQRT1_2;

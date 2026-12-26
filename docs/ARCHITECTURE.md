@@ -33,8 +33,10 @@ Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -
 
 - **A way to play** is a `Mode` in its own file in `src/menus`, added to the list in `modes.ts`. It gets a button on the main menu. `skirmish.ts` is the smallest example.
 - **A screen** is a function that fills an empty sheet. `m.open(screen)` puts it on top, `m.back()` takes it off, and coming back to a screen builds it again. `m.button`, `m.pick`, `m.slider` and `m.row` make its parts; `m.onLeave` tidies up.
-- **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between.
+- **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between. Record a win in `finished`, which runs the moment the battle is decided; `ended` comes five seconds later, and the player may have closed the game.
 - **A setting** goes in `FRESH` in `src/game/settings.ts` and in `src/menus/options.ts`. `whenSettingsChange` puts it into effect.
+- **A key** is an action in `src/game/keys.ts`. Never write a letter in a text: `kbd('axe')` gives the key the person chose, and `{axe}` does the same inside the tips.
+- **Saved battles** are in `src/game/saves.ts`. A saved battle is `Battle.save()`: the plan, `World.state` and each captain's memory. New fields in `State` make old saves refuse to load by themselves; if the meaning of a field changes, raise `VERSION`. Campaign progress is `progress` in the same file, with `missionWon` to record a win.
 
 ## Who is in a battle
 

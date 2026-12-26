@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const { writeFileSync } = require('node:fs');
 const path = require('node:path');
 
@@ -18,15 +18,18 @@ function open() {
   const win = new BrowserWindow({
     width: 1440, height: 810, minWidth: 960, minHeight: 600,
     backgroundColor: '#1b2444', title: 'Plankfire', show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: !smoke },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: !smoke },
   });
-  win.once('ready-to-show', () => { if (!smoke) win.maximize(); win.show(); });
+  let full = false;
+  win.once('ready-to-show', () => { if (!smoke) win.maximize(); win.show(); if (full) win.setFullScreen(true); });
   // The game never leaves its own page; links open in the person's browser.
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
+  ipcMain.on('full-screen', (_, on) => { full = on; if (win.isVisible()) win.setFullScreen(on); });
+  ipcMain.on('quit', () => app.quit());
   if (smoke) watch(win);
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
