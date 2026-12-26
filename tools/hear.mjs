@@ -14,6 +14,8 @@ const problems = [];
 page.on('console', m => { if (m.type() === 'error') problems.includes(m.text()) || problems.push(m.text()); });
 page.on('pageerror', e => problems.includes(String(e)) || problems.push(String(e)));
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) problems.push(what); };
+// Most desktops run at 48000, though a browser with no sound card says 44100.
+if (parts.includes('calm')) await page.addInitScript(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super({ ...o, sampleRate: 48000 }); } }; });
 await page.goto(`${server.resolvedUrls.local[0]}?seed=1003`);
 await page.waitForFunction(() => window.plankfire);
 
@@ -45,14 +47,25 @@ async function record(name, n = secs) {
   return r;
 }
 
+const level = () => page.evaluate(async () => { const s = plankfire.battle.sound, a = s.tap.context.createAnalyser(), d = new Float32Array(2048); s.tap.connect(a); await new Promise(f => setTimeout(f, 300)); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); });
+await page.evaluate(() => { const s = plankfire.battle.sound, tick = s.tick.bind(s); window.slowest = 0; s.tick = dt => { const t = performance.now(); tick(dt); window.slowest = Math.max(window.slowest, performance.now() - t); }; });
 await page.mouse.click(5, 5);
 await page.waitForFunction(() => plankfire.battle.sound.state.running && !plankfire.battle.sound.state.left, null, { timeout: 60000 });
 if (parts.includes('calm')) {
 check('the title has its own air', (await record('title')).state.tune === 'air');
+await page.getByRole('button', { name: 'Single battle' }).click();
 await page.getByRole('button', { name: 'Start the battle' }).click();
 await page.waitForFunction(() => !plankfire.battle.sound.state.left, null, { timeout: 60000 });
 const calm = await record('calm');
 check('a battle opens quietly with your own tune', calm.state.tune === 'ironwrights' && calm.state.heat < 0.12);
+const duck = () => page.evaluate(() => plankfire.battle.sound.duck.gain.value);
+await page.evaluate(() => plankfire.battle.sound.alarm('cut'));
+await page.keyboard.press('Space');
+await page.waitForTimeout(2500);
+check('the music stays down while paused, even after an alarm', Math.abs(await duck() - 0.45) < 0.05);
+await page.getByRole('button', { name: 'Give up this battle' }).click();
+await page.waitForTimeout(1500);
+check('and comes back on leaving', await duck() > 0.95);
 }
 // Let two computers fight it out, without drawing, until the guns are busy; then listen as the player would.
 const fight = (company, rival, minutes, wind = false) => page.evaluate(([company, rival, minutes, wind]) => {
@@ -78,6 +91,9 @@ await volumes(0.5, 0, 0);
 const band = await record('busy-band', secs / 2);
 await volumes(0, 0.8, 0.7);
 const guns = await record('busy-guns', secs / 2);
+await volumes(0, 0, 0);
+await page.waitForTimeout(2500);
+check('all three down is silent', await level() < 0.002);
 const gap = 20 * Math.log10(guns.rms / band.rms);
 console.log(`the guns are ${gap.toFixed(1)} dB over the band`);
 check('neither the band nor the guns drown the other', gap > -4 && gap < 10);
@@ -92,8 +108,10 @@ check('the dry wind changes the tune', dry.state.tune === 'drywind');
 }
 await page.evaluate(() => { plankfire.battle.sound.mute = true; plankfire.battle.sound.levels(); });
 await page.waitForTimeout(1500);
-const quiet = await page.evaluate(async () => { const s = plankfire.battle.sound, a = s.tap.context.createAnalyser(), d = new Float32Array(2048); s.tap.connect(a); await new Promise(f => setTimeout(f, 300)); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); });
-check('mute is silent', quiet < 0.002);
+check('mute is silent', await level() < 0.002);
+check('sounds are made away from the frame loop', await page.evaluate(() => plankfire.battle.sound.state.apart));
+const slowest = await page.evaluate(() => window.slowest);
+check(`sound never holds up a frame (worst ${slowest.toFixed(1)} ms)`, slowest < 25);
 console.log(problems.length ? `PROBLEMS\n${problems.join('\n')}` : 'all good');
 await browser.close();
 await server.close();

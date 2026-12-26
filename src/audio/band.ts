@@ -112,12 +112,17 @@ function higher(t: Tune, midi: number): number {
 }
 
 /** Every note a tune can call for, so that they can be made before it starts. */
+const wanted = new Map<Tune, [Player, number][]>();
 export function needs(t: Tune): [Player, number][] {
+  const known = wanted.get(t);
+  if (known) return known;
   const seen = new Map<string, [Player, number]>();
   for (const heat of [0, 0.2, 0.4, 0.6, 0.75, 1])
     for (const pass of [0, 1]) for (let b = 0; b <= length(t); b++)
       for (const n of arrange(t, b, pass, heat)) seen.set(`${n.who} ${n.midi}`, [n.who, n.midi]);
-  return [...seen.values()];
+  const all = [...seen.values()];
+  wanted.set(t, all);
+  return all;
 }
 
 /** Decides what is played next. Knows nothing of sound cards. */

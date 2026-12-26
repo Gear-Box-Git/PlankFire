@@ -33,8 +33,8 @@ export const TUNES: Record<TuneId, Tune> = {
   ironwrights: {
     name: "Dame Ottoline's Walk", bar: 8, beat: 2, step: 0.292, key: D_DORIAN, drone: 50, lead: 'fiddle', mark: 'anvil', form: [0, 0, 1, 1],
     parts: [
-      { melody: 'D2 A2 A2 GF | E2 C2 E2 GE | D2 A2 A2 Bc | d2 A2 F2 ED | D2 A2 A2 GF | E2 C2 E2 G2 | F2 ED E2 C2 | D6 z2', chords: 'Dm C Dm Dm Dm C C Dm' },
-      { melody: 'd2 dc d2 ef | e2 c2 A2 c2 | d2 dc A2 GF | G2 E2 C2 E2 | F2 FG A2 AB | c2 A2 G2 E2 | F2 ED C2 E2 | D6 z2', chords: 'Dm Am Dm C F Am C Dm' },
+      { melody: 'D2 A2 A2 GF | E2 C2 E2 GE | D2 A2 A2 Bc | d2 A2 F2 ED | D2 A2 A2 GF | E2 C2 E2 G2 | F2 ED E2 C2 | D6 z2', chords: 'Dm C Dm Dm Dm C Dm Dm' },
+      { melody: 'd2 dc d2 ef | e2 c2 A2 c2 | d2 dc A2 GF | G2 E2 C2 E2 | F2 FG A2 AB | c2 A2 G2 E2 | F2 ED C2 E2 | D6 z2', chords: 'Dm Am Dm C F Am Dm Dm' },
     ],
   },
   // Sly and quick, on a scale with a sour second step.
@@ -50,7 +50,7 @@ export const TUNES: Record<TuneId, Tune> = {
     name: "Hob's String", bar: 6, beat: 3, step: 0.186, key: D_MIXO, drone: 50, lead: 'whistle', mark: 'spoons', form: [0, 0, 1, 1],
     parts: [
       { melody: 'DFA dAF | GBd cBA | FAd fed | ecA GEC | DFA dAF | GBd cBA | dcB AGE | D3 D2z', chords: 'D G D C D G G D' },
-      { melody: 'f2d fga | gfe dcB | cBc ecA | GAB c2A | f2d fga | gfe dcB | cAG FGE | D3 D2z', chords: 'D G Am G D G C D' },
+      { melody: 'f2d fga | gfe dcB | cBc ecA | GAB c2A | f2d fga | gfe dcB | cAG EGE | D3 D2z', chords: 'D G Am G D G C D' },
     ],
   },
   // Nobody's own: the tune of the bridge itself.

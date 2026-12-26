@@ -9,6 +9,7 @@ Everything is made in `src/audio` from arithmetic when the game starts. There ar
 | `instruments.ts` | The band: fiddle, viol, cittern, bass, whistle, drone, drums, anvil, spoons |
 | `tunes.ts` | The tunes, as text |
 | `band.ts` | Who plays what in each bar |
+| `maker.ts`, `worker.ts` | Making it all in the background, so that no frame waits |
 | `sound.ts` | The mixer, and the only file the rest of the game uses |
 
 ## Decisions where the page is silent

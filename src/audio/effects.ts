@@ -107,6 +107,7 @@ const RECIPES = {
   creak: { takes: 3, level: 0.12, make: r => creak(r, 0.7 + r() * 0.5, 26 + r() * 16) },
   // signals
   fire_bell: { takes: 1, level: 0.36, make: () => { const o = blank(1.6); for (let i = 0; i < 4; i++) bell(o, i * 0.17, 880, 1 - (i % 2) * 0.25, 0.9); return o; } },
+  cut_bell: { takes: 1, level: 0.34, make: () => { const o = blank(1.7); bell(o, 0, 740, 0.9, 0.6); bell(o, 0.2, 554.4, 1, 1.1); return o; } },
   hall_bell: { takes: 1, level: 0.5, make: () => { const o = blank(2.8); bell(o, 0, 392, 1, 2); bell(o, 0.55, 392, 0.8, 2); return o; } },
   horn: { takes: 1, level: 0.42, make: r => { const o = blank(2.2); for (const [f, at, len] of [[146.8, 0, 0.6], [220, 0.5, 1.6]]) { const v = saw(len, t => f * (1 - 0.03 * Math.exp(-t * 16)) * (1 + 0.003 * Math.sin(t * 31))); mix(v, noise(len, r), 0, 0.05); filter(v, 'low', t => f * (2 + 5 * Math.min(1, t / 0.12)), 1.1); mix(o, shape(v, t => Math.min(1, t / 0.06) * Math.min(1, Math.max(0, len - t) / 0.35)), at); } return o; } },
   coin: { takes: 1, level: 0.16, make: () => { const o = blank(0.7); bell(o, 0, 1174.7, 0.7, 0.4); bell(o, 0.08, 1760, 1, 0.5); return o; } },

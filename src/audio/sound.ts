@@ -3,9 +3,11 @@ import type { SimEvent } from '../sim/state';
 import type { World } from '../sim/world';
 import { Bandleader, needs, type Mood, type Note } from './band';
 import { RATE, noise, rand, type Samples } from './dsp';
-import { EFFECTS, level, makeEffect, takes, type Effect } from './effects';
-import { RELEASE, isStruck, makeNote, type Player } from './instruments';
-import { TUNES } from './tunes';
+import { EFFECTS, level, takes, type Effect } from './effects';
+import { RELEASE, isStruck, type Player } from './instruments';
+import { make, type Ask } from './maker';
+import { TUNES, type TuneId } from './tunes';
+import Workshop from './worker?worker&inline';
 
 /** Where something is on the screen: 0 to 1 across and down. */
 export interface Spot { u: number; v: number }
@@ -40,8 +42,8 @@ export class Sound {
   private echo!: ConvolverNode;
   private loops: Partial<Record<Effect, GainNode>> = {};
   private made = new Map<string, AudioBuffer>();
-  private jobs: (() => void)[] = [];
-  private waiting = new Set<string>();
+  private waiting = new Map<string, Ask>();
+  private workshop: Worker | null = null;
 
   private leader = new Bandleader();
   private queue: { note: Note; when: number; step: number }[] = [];
@@ -63,8 +65,13 @@ export class Sound {
   private lastTake = new Map<Effect, number>();
 
   constructor() {
-    for (const e of EFFECTS) for (let i = 0; i < takes(e); i++) this.prepare(`${e} ${i}`, () => makeEffect(e, i));
     if (typeof document === 'undefined') return;
+    try {
+      const w = (this.workshop = new Workshop());
+      w.onmessage = (m: MessageEvent<{ key: string; samples: Samples }>) => this.keep(m.data.key, m.data.samples);
+      w.onerror = () => { this.workshop = null; }; // then `tick` makes what is still wanted
+    } catch { /* the same */ }
+    for (const e of EFFECTS) for (let i = 0; i < takes(e); i++) this.prepare(`${e} ${i}`, { effect: e, take: i });
     // Browsers only allow sound after a click or a key.
     for (const t of ['pointerdown', 'keydown'] as const) addEventListener(t, () => this.wake());
     document.addEventListener('visibilitychange', () => { if (this.ctx) void (document.hidden ? this.ctx.suspend() : this.ctx.resume()); });
@@ -86,19 +93,20 @@ export class Sound {
     this.duck = gain(this.out);
     this.bus = { effects: gain(this.out), ambience: gain(this.out), signals: gain(this.out), music: gain(this.duck) };
     this.echo = c.createConvolver();
-    this.echo.buffer = this.sky();
+    this.echo.buffer = this.sky(c.sampleRate) /* it must match the sound card, unlike the rest */;
     this.echo.connect(gain(this.out, 0.5));
+    this.duck.connect(gain(this.echo, 0.16));
     this.levels(true);
     this.restage(0.05);
   }
 
   /** A short wash of far-off reflections: open air, with islands in it. */
-  private sky(): AudioBuffer {
-    const b = new AudioBuffer({ numberOfChannels: 2, length: RATE * 1.5, sampleRate: RATE });
+  private sky(rate: number): AudioBuffer {
+    const b = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(rate * 1.5), sampleRate: rate });
     for (const ch of [0, 1]) {
-      const n = noise(1.5, rand(ch + 60));
+      const n = noise((b.length - 1) / RATE, rand(ch + 60));
       let low = 0;
-      for (let i = 0; i < n.length; i++) { const t = i / RATE; low += (n[i] - low) * Math.max(0.06, 0.45 - t * 0.5); n[i] = low * Math.exp(-t * 4.6) * Math.min(1, t / 0.02); }
+      for (let i = 0; i < n.length; i++) { const t = i / rate; low += (n[i] - low) * Math.max(0.06, 0.45 - t * 0.5); n[i] = low * Math.exp(-t * 4.6) * Math.min(1, t / 0.02); }
       b.copyToChannel(n as Float32Array<ArrayBuffer>, ch);
     }
     return b;
@@ -118,24 +126,19 @@ export class Sound {
     set(this.bus.ambience, this.ambience ** 1.7 * (behind + 1) / 2 * (this.paused ? 0.35 : 1));
   }
 
-  // ---- making samples a little at a time ----
+  // ---- getting samples made ----
 
-  private prepare(key: string, make: () => Samples) {
+  private prepare(key: string, ask: Ask) {
     if (this.made.has(key) || this.waiting.has(key)) return;
-    this.waiting.add(key);
-    this.jobs.push(() => this.have(key, make));
+    this.waiting.set(key, ask);
+    this.workshop?.postMessage({ key, ask });
   }
 
-  private have(key: string, make: () => Samples): AudioBuffer {
-    let b = this.made.get(key);
-    if (!b) {
-      const s = make();
-      b = new AudioBuffer({ length: s.length, sampleRate: RATE });
-      b.copyToChannel(s as Float32Array<ArrayBuffer>, 0);
-      this.made.set(key, b);
-      this.waiting.delete(key);
-    }
-    return b;
+  private keep(key: string, s: Samples) {
+    const b = new AudioBuffer({ length: s.length, sampleRate: RATE });
+    b.copyToChannel(s as Float32Array<ArrayBuffer>, 0);
+    this.made.set(key, b);
+    this.waiting.delete(key);
   }
 
   private static key = (who: Player, midi: number) => `${who} ${isStruck(who) ? 0 : midi}`;
@@ -147,6 +150,7 @@ export class Sound {
     if (mood === this.leader.mood && mood !== 'battle' && mood !== 'final') return;
     this.leader.set(mood, companies);
     this.enrol();
+    if (mood === 'battle' || mood === 'final') for (const id of ['win', 'lose'] as const) this.want(id);
     this.restage(mood === 'win' || mood === 'lose' ? 0.25 : 0.8);
     this.levels();
   }
@@ -154,8 +158,9 @@ export class Sound {
   /** Get the notes made for everything on the programme, soonest first. */
   private enrol() {
     this.checked = null;
-    for (const id of this.leader.programme) for (const [who, midi] of needs(TUNES[id])) this.prepare(Sound.key(who, midi), () => makeNote(who, midi));
+    for (const id of this.leader.programme) this.want(id);
   }
+  private want(id: TuneId) { for (const [who, midi] of needs(TUNES[id])) this.prepare(Sound.key(who, midi), { who, midi }); }
 
   /** Fade the band out where it stands and bring it back in on a new first beat. */
   private restage(fade: number) {
@@ -166,9 +171,6 @@ export class Sound {
     if (old) { old.gain.setTargetAtTime(0, c.currentTime, fade / 4); setTimeout(() => old.disconnect(), fade * 1000 + 3000); }
     this.stage = c.createGain();
     this.stage.connect(this.bus.music);
-    const send = c.createGain();
-    send.gain.value = 0.16;
-    this.stage.connect(send).connect(this.echo);
     this.nextBar = c.currentTime + fade;
   }
 
@@ -189,6 +191,7 @@ export class Sound {
       this.nextBar += b.bar * b.step;
     }
     this.queue = this.queue.filter(q => {
+      if (q.when < now - 0.05) return false; // missed in a long frame: better lost than all at once
       if (q.when > now + AHEAD) return true;
       this.strikeUp(q.note, q.when + (Math.random() - 0.5) * 0.009, q.step);
       return false;
@@ -231,9 +234,11 @@ export class Sound {
     let k = Math.floor(Math.random() * n);
     if (n > 1 && k === last) k = (k + 1) % n;
     this.lastTake.set(name, k);
+    const made = this.made.get(`${name} ${k}`);
+    if (!made) return; // only in the first second or so
 
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner();
-    s.buffer = this.have(`${name} ${k}`, () => makeEffect(name, k));
+    s.buffer = made;
     s.playbackRate.value = (o.rate ?? 1) * (o.bus === 'signals' ? 1 : 0.95 + Math.random() * 0.1);
     g.gain.value = level(name) * (o.gain ?? 1) * (1 - far * 0.72);
     p.pan.value = spot ? Math.max(-0.8, Math.min(0.8, (spot.u - 0.5) * 1.5)) : 0;
@@ -255,7 +260,13 @@ export class Sound {
     const c = this.ctx!;
     this.duck.gain.cancelScheduledValues(c.currentTime);
     this.duck.gain.setTargetAtTime(to, c.currentTime, 0.02);
-    this.duck.gain.setTargetAtTime(1, c.currentTime + secs, secs * 0.6);
+    this.duck.gain.setTargetAtTime(this.paused ? 0.45 : 1, c.currentTime + secs, secs * 0.6);
+  }
+  /** Bring the music to where it belongs, whatever it was in the middle of. */
+  private settle() {
+    if (!this.ctx) return;
+    this.duck.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.duck.gain.setTargetAtTime(this.paused ? 0.45 : 1, this.ctx.currentTime, 0.15);
   }
 
   /** Something happened in the battle. `spot` is where it is on the screen, if it is anywhere. */
@@ -270,7 +281,7 @@ export class Sound {
         else if (kind === 'firepot') {
           this.hit('firepot', spot, { gap: 0.07 });
           const to = e.shot.to, flight = (e.shot.lands - e.shot.born) / TICKS;
-          this.wait(Math.max(0, flight - 1), () => this.hit('whistle', this.spotOf?.(to) ?? spot, { gap: 0.3 }));
+          this.wait(Math.max(0, flight - this.pace), () => this.hit('whistle', this.spotOf?.(to) ?? spot, { gap: 0.3 }));
         } else this.hit('swivel', spot, { gap: 0.045 });
         break;
       }
@@ -291,7 +302,7 @@ export class Sound {
       case 'lift': this.hit('winch', spot, { rate: e.raised ? 1 : 1.12 }); break;
       case 'splat': this.hit('squeak', spot, { gap: 0.1 }); break;
       case 'cutoff': this.hit('snap', spot, { gap: 0.3 }); break;
-      case 'dry': this.hit('gust', null); this.hit('horn', null, { bus: 'signals' }); break;
+      case 'dry': this.hit('gust', null); if (this.leader.mood !== 'title') this.hit('horn', null, { bus: 'signals' }); break;
     }
   }
 
@@ -306,7 +317,7 @@ export class Sound {
   refuse() { this.hit('refuse', null, { bus: 'signals', gap: 0.12 }); }
   alarm(what: Alarm = 'fire') {
     if (!this.ctx) return;
-    this.hit(what === 'hall' ? 'hall_bell' : what === 'cut' ? 'snap' : 'fire_bell', null, { bus: 'signals', gap: 1 });
+    this.hit(what === 'hall' ? 'hall_bell' : what === 'cut' ? 'cut_bell' : 'fire_bell', null, { bus: 'signals', gap: 1 });
     this.hush(0.55, 0.7);
   }
   /** Any effect by name, for pages and pieces this file does not know about. */
@@ -324,6 +335,8 @@ export class Sound {
     this.guns.clear();
     this.heat = 0;
     this.paused = false;
+    this.settle();
+    this.levels();
     const companies = world.state.players.map(p => p.company);
     this.mood(o.behind ? 'title' : o.final ? 'final' : 'battle', [companies[me], ...companies]);
     if (world.dry) { this.leader.wind(); this.enrol(); } // a loaded save
@@ -335,13 +348,13 @@ export class Sound {
     if (paused === this.paused) return;
     this.paused = paused;
     this.levels();
-    if (this.ctx) this.duck.gain.setTargetAtTime(paused ? 0.45 : 1, this.ctx.currentTime, 0.15);
+    this.settle();
   }
 
   /** Call every frame. */
   tick(dt: number) {
-    // Making a sound takes a few thousandths of a second, so they are made one or two a frame until all are there.
-    for (const end = performance.now() + 3; this.jobs.length && performance.now() < end;) this.jobs.shift()!();
+    // With no workshop to do it, sounds are made here, one a frame until all are there.
+    if (!this.workshop && this.ctx) for (const [key, ask] of this.waiting) { this.keep(key, make(ask)); break; }
     if (!this.paused) {
       this.clock += dt * this.pace;
       if (this.later.length) {
@@ -382,11 +395,12 @@ export class Sound {
     const c = this.ctx!;
     let g = this.loops[name];
     if (!g) {
-      if (gain < 0.01) return;
+      const made = this.made.get(`${name} 0`);
+      if (gain < 0.01 || !made) return;
       const s = c.createBufferSource(), p = c.createStereoPanner();
       g = c.createGain();
       g.gain.value = 0;
-      s.buffer = this.have(`${name} 0`, () => makeEffect(name, 0));
+      s.buffer = made;
       s.loop = true;
       s.connect(g).connect(p).connect(this.bus.ambience);
       s.start();
@@ -398,7 +412,7 @@ export class Sound {
   }
 
   /** What is going on in here, for tests. */
-  get state() { return { heat: this.heat, tune: this.leader.id, mood: this.leader.mood, voices: this.voices, left: this.jobs.length, made: this.made.size, running: this.ctx?.state === 'running' }; }
+  get state() { return { heat: this.heat, tune: this.leader.id, mood: this.leader.mood, voices: this.voices, left: this.waiting.size, made: this.made.size, running: this.ctx?.state === 'running', apart: !!this.workshop }; }
   /** The last point before the speakers, for measuring. */
   get tap(): AudioNode | null { return this.ctx ? this.last : null; }
 }

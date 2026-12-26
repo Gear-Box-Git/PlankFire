@@ -233,6 +233,7 @@ export class Battle {
       for (const e of events) {
         const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
         this.sound.play(e, cell >= 0 ? this.view.project(cell) : null);
+        if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
         if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
         if (e.e === 'cutoff' && e.owner !== this.me) this.once('cut2', 12, () => this.hud.say('You cut off rival guns', true));
