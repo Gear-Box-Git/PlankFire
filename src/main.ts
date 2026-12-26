@@ -5,14 +5,18 @@ import '@fontsource/alegreya-sans/latin-800.css';
 import './ui/style.css';
 import { Sound } from './audio/sound';
 import { Battle, type BattlePlan } from './game/battle';
+import { dropAuto, type SavedBattle } from './game/saves';
 import { settings, whenSettingsChange } from './game/settings';
 import { ended } from './menus/ended';
 import { Menus } from './menus/menus';
 import { MODES } from './menus/modes';
 import { paused } from './menus/pause';
+import { autosave } from './menus/saving';
 import { newSeed } from './menus/seed';
+import { skirmish } from './menus/skirmish';
 import { title } from './menus/title';
 import { BattleView } from './render/view';
+import { TICKS } from './sim/rules';
 import { World } from './sim/world';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -20,6 +24,7 @@ const ui = document.querySelector<HTMLDivElement>('#ui')!;
 const sound = new Sound();
 
 let battle: Battle;
+let savedAt = 0; // tick of the last autosave
 let view: BattleView;
 try {
   view = new BattleView(canvas, World.create({ seed: 1, players: [{ company: 'ironwrights' }, { company: 'tallow' }] }));
@@ -28,11 +33,13 @@ try {
   throw e;
 }
 
-const modeOf = (b: Battle) => MODES.find(m => m.id === b.plan.mode) ?? MODES[0];
+const modeOf = (b: Battle) => MODES.find(m => m.id === b.plan.mode) ?? skirmish;
 
-function start(plan: BattlePlan) {
+function start(plan: BattlePlan, saved?: SavedBattle) {
   battle?.dispose();
-  battle = new Battle(canvas, view, sound, plan, over, pause);
+  battle = new Battle(canvas, view, sound, structuredClone(plan), over, pause, saved);
+  battle.onOver = won => { dropAuto(battle.id); if (!battle.plan.watch) modeOf(battle).finished?.(battle, won); };
+  savedAt = battle.world.state.tick;
   sound.playing = true;
   if (!plan.watch) ui.prepend(battle.hud.root);
 }
@@ -49,6 +56,7 @@ function over(won: boolean) {
 function pause() {
   if (battle.over || battle.plan.watch || menus.isOpen) return;
   battle.paused = !modeOf(battle).live;
+  autosave(menus);
   menus.open(paused);
 }
 
@@ -60,6 +68,7 @@ function fit() { view.resize(window.innerWidth, window.innerHeight); }
 addEventListener('resize', fit);
 addEventListener('pointerdown', () => sound.wake());
 document.addEventListener('visibilitychange', () => { if (document.hidden && !modeOf(battle).live) pause(); });
+addEventListener('pagehide', () => autosave(menus));
 
 whenSettingsChange(() => {
   sound.volume = settings.volume;
@@ -71,6 +80,7 @@ fit();
 
 // ---- the loop ----
 
+const AUTOSAVE = 60 * TICKS;
 let last = performance.now();
 let held = false; // tests hold the loop and step it by hand
 function loop(now: number) {
@@ -79,6 +89,7 @@ function loop(now: number) {
   last = now;
   if (held) return;
   battle.frame(dt);
+  if (battle.world.state.tick - savedAt >= AUTOSAVE) { savedAt = battle.world.state.tick; autosave(menus); }
   sound.tick(dt);
 }
 requestAnimationFrame(loop);

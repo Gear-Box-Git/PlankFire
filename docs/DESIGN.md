@@ -37,6 +37,10 @@ Fire spread (3 seconds, 1.5 in the dry wind), costs, ranges, the ten shots and t
 
 It uses the same commands and the same timber as a person. Harder levels think more often and more clearly, and the easier ones hold back at the start unless attacked. It never gets extra timber.
 
+## Saving
+
+A battle is kept automatically every minute, whenever it is paused, and when the game is closed, so nobody loses one by leaving. The last three battles are kept this way and up to twenty more on purpose. A finished battle drops its automatic save, so a loss cannot be undone by accident, but a deliberate save stays. Battles with other people are never saved.
+
 ## Look
 
 Solid models with a fixed high camera, drawn at half size, cut to a limited palette with a dither, and scaled up with hard pixels. This is live 3D rather than stored sprites: it gives the look of the concept pictures, which are themselves small 3D renders, and any new model matches at once.

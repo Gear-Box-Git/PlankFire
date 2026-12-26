@@ -60,3 +60,8 @@ kbd { color: var(--ink); font: 800 14px "Alegreya Sans"; border: 1px solid var(-
 .version { font-size: 14px; opacity: .8; }
 @media (max-width: 1330px) { .halls { bottom: 118px; } .hall { width: 160px; } .tray { max-width: 98vw; } .tip { bottom: 118px; max-width: 46vw; } }
 @media (max-width: 900px) { .card { width: 60px; } .card.tool { width: 44px; } .card svg { width: 48px; } .tray { gap: 3px; } }
+
+.sheet .big small { display: block; font-size: 15px; font-weight: 700; opacity: .85; }
+.saves { max-height: min(56vh, 460px); overflow: auto; margin: 10px 0 14px; padding: 4px; }
+.saves .save { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; border-top: 2px solid var(--brass); padding: 8px 0; }
+.saves b, .saves small { display: block; } .saves small { font-size: 15px; } .sheet .warn { background: var(--theirs); }
