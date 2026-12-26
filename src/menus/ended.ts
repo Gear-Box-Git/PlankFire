@@ -1,4 +1,5 @@
 import type { Battle } from '../game/battle';
+import { escapeHtml } from '../game/sides';
 import { TICKS } from '../sim/rules';
 import { el } from '../ui/hud';
 import { heading, type Screen } from './menus';
@@ -8,9 +9,11 @@ export const clock = (ticks: number) => { const t = Math.floor(ticks / TICKS); r
 
 /** What each side did, for any end screen. */
 export function tally(battle: Battle): HTMLElement {
-  const w = battle.world, me = w.state.players[battle.me], foe = w.state.players.find(p => w.hostile(p.id, battle.me))!;
-  return el('table', '', `<tr><th>${clock(w.state.tick)}</th><th>You</th><th>Rival</th></tr>` + ([['Spans laid', 'laid'], ['Guns and works built', 'built'], ['Timber hauled', 'hauled'], ['Planks lost', 'lost'], ['of those, to fire', 'burnt']] as const)
-    .map(([n, k]) => `<tr><td>${n}</td><td>${me.stats[k]}</td><td>${foe.stats[k]}</td></tr>`).join(''));
+  const w = battle.world, order = { me: 0, ally: 1, foe: 2 };
+  const all = [...w.state.players].sort((a, b) => order[battle.sides[a.id].side] - order[battle.sides[b.id].side]);
+  const line = (name: string, cell: (p: (typeof all)[number]) => string | number, tag = 'td') => `<tr><${tag}>${name}</${tag}>${all.map(p => `<${tag}>${cell(p)}</${tag}>`).join('')}</tr>`;
+  return el('table', '', line(clock(w.state.tick), p => escapeHtml(battle.sides[p.id].label), 'th') + ([['Spans laid', 'laid'], ['Guns and works built', 'built'], ['Timber hauled', 'hauled'], ['Planks lost', 'lost'], ['of those, to fire', 'burnt']] as const)
+    .map(([n, k]) => line(n, p => p.stats[k])).join(''));
 }
 
 /** The usual end of a battle. */

@@ -1,5 +1,6 @@
 import { BUILDS, COMPANIES, PIECES, TICKS, WIND, type BuildType } from '../sim/rules';
 import type { World } from '../sim/world';
+import { escapeHtml, type Side } from '../game/sides';
 import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
 
 export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
@@ -18,6 +19,8 @@ export interface HudActions {
   discard(slot: number): void;
   pause(): void;
   speed(): void;
+  /** Look at a player's hall. */
+  visit(player: number): void;
 }
 
 /** Everything drawn over the battle: timber, clock, halls, the tray, tips and news. */
@@ -26,8 +29,7 @@ export class Hud {
   readonly coach = el('div', 'panel coach');
   private timber = el('div', 'panel timber', '<b>0</b><span>timber<small></small></span>');
   private clock = el('div', 'panel clock', '<b></b><span></span>');
-  private mine = el('div', 'panel hall mine');
-  private theirs = el('div', 'panel hall theirs');
+  private halls: HTMLButtonElement[];
   private tip = el('div', 'panel tip');
   private news = el('div', 'news');
   private pieces: HTMLButtonElement[] = [];
@@ -38,7 +40,17 @@ export class Hud {
   /** The tool under the pointer in the tray, so its card can be described. */
   hovered: Tool = null;
 
-  constructor(act: HudActions) {
+  constructor(w: World, private sides: Side[], act: HudActions) {
+    // Our side stacks up from the bottom left with you at the foot, and everyone else from the bottom right.
+    const ours = el('div', 'halls ours'), others = el('div', 'halls others');
+    this.halls = w.state.players.map(p => {
+      const b = el('button', `panel hall ${p.company}`);
+      b.title = 'Look at this hall';
+      b.onclick = () => { act.visit(p.id); b.blur(); };
+      return b;
+    });
+    sides.forEach((s, i) => { if (s.side === 'me') ours.prepend(this.halls[i]); else (s.side === 'ally' ? ours : others).append(this.halls[i]); });
+
     const tray = el('div', 'panel tray');
     const card = (tool: Exclude<Tool, null>, label: string, html: string, cls = 'card') => {
       const b = el('button', cls, html);
@@ -73,7 +85,7 @@ export class Hud {
     pause.onclick = () => { act.pause(); pause.blur(); };
     corner.append(this.fast, pause);
     this.tip.hidden = this.coach.hidden = true;
-    this.root.append(this.timber, this.clock, corner, this.mine, this.theirs, tray, this.tip, this.coach, this.news);
+    this.root.append(this.timber, this.clock, corner, ours, others, tray, this.tip, this.coach, this.news);
   }
 
   /** Only touch the page when something changed. */
@@ -96,8 +108,8 @@ export class Hud {
     if (html) this.set(this.tip, html);
   }
 
-  hit(mine: boolean) {
-    const e = mine ? this.mine : this.theirs;
+  hit(player: number) {
+    const e = this.halls[player];
     e.classList.remove('hit');
     void e.offsetWidth;
     e.classList.add('hit');
@@ -113,13 +125,13 @@ export class Hud {
     this.set(this.clock.querySelector('b')!, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
     this.set(this.clock.querySelector('span')!, paused ? 'Paused' : phase);
     this.clock.classList.toggle('dry', w.dry);
-    const foe = s.players.find(q => w.hostile(q.id, me))!;
-    this.mine.classList.add(p.company);
-    this.theirs.classList.add(foe.company);
-    const mood = (q: typeof p) =>
-      q.hall <= 0 ? 'Burnt to the ground' : q.hall < 25 ? 'The hall is burning' : q.hall < 80 ? 'A cottage is burning' : COMPANIES[q.company].name;
-    this.set(this.mine, `Your hall: ${Math.ceil(p.hall)}<small>${mood(p)}</small><div class="bar"><i style="width:${p.hall}%"></i></div>`);
-    this.set(this.theirs, `Rival hall: ${Math.ceil(foe.hall)}<small>${mood(foe)}</small><div class="bar"><i style="width:${foe.hall}%"></i></div>`);
+    for (const q of s.players) {
+      const { side, label } = this.sides[q.id];
+      const mood = q.hall <= 0 ? 'Burnt to the ground' : q.hall < 25 ? 'The hall is burning' : q.hall < 80 ? 'A cottage is burning' : COMPANIES[q.company].name;
+      const title = side === 'me' ? 'Your hall' : label === 'Rival' || label === 'Ally' ? `${label} hall` : escapeHtml(label);
+      this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${q.hall}%"></i></div>`);
+      this.halls[q.id].classList.toggle('gone', !q.alive);
+    }
     this.pieces.forEach((b, i) => {
       const piece = p.hand[i].piece;
       this.set(b, piece ? `<em>${i + 1}</em>${PIECE_ICONS[piece]}<span>${PIECES[piece].name}</span>` : '');
