@@ -47,6 +47,7 @@ export interface Memory {
  */
 export class Captain {
   private temper: Temper;
+  private cells: number[] | null = null; // worked out once from the map, so it need not be saved
   /** All a captain remembers, as plain data. Save it beside the World's state and pass it back in. */
   readonly memory: Memory;
 
@@ -168,6 +169,16 @@ export class Captain {
     return null;
   }
 
+  /** Every cell, nearest home first. */
+  private outward(w: World): number[] {
+    if (!this.cells) {
+      const home = w.state.map.halls[this.player].cells[1];
+      const far = w.state.tiles.map((_, c) => w.dist(c, home));
+      this.cells = far.map((_, c) => c).sort((a, b) => far[a] - far[b]);
+    }
+    return this.cells;
+  }
+
   // ---- building ----
 
   /**
@@ -201,7 +212,8 @@ export class Captain {
     const hallWorth = (cell: number) => temper.nerve * bold * (0.75 + (1 - s.players[look.foeHalls.get(cell)!].hall / s.players[look.foeHalls.get(cell)!].full) * 1.25);
     const burn = this.kindling(w, look);
 
-    for (let c = 0; c < s.tiles.length; c++) {
+    // Outward from home, so that equal choices fall the same way in every corner.
+    for (const c of this.outward(w)) {
       if (!w.supply[team][c]) continue;
       const canGun = !w.whyNotSite(team, 'swivel', c);
       if (!canGun && w.whyNotSite(team, 'pump', c)) continue;
@@ -445,7 +457,7 @@ export class Captain {
     const { step, danger } = this.terrain(w, look);
     let best: { cmd: Command; score: number } | null = null;
     const net: number[] = [];
-    for (let c = 0; c < s.tiles.length; c++) if (w.supply[team][c]) net.push(c);
+    for (const c of this.outward(w)) if (w.supply[team][c]) net.push(c);
     const frontier = [...new Set(net.flatMap(c => [0, 1, 2, 3].map(d => w.near(c, d))))]
       .filter(c => c >= 0 && s.map.ground[c] < 0 && !s.tiles[c]);
     const options: { slot: number; variant: number; cell: number; cells: number[]; risk: number }[] = [];

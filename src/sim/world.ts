@@ -308,7 +308,7 @@ export class World {
         s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
         cells.forEach((c, i) => {
           s.tiles[c] = {
-            iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank,
+            iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank * COMPANIES[p.company].plank,
             liveAt: s.tick + secs(perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
             lifts: lifts.includes(c),
           };

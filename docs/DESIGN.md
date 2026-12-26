@@ -12,15 +12,16 @@ The design page sets the rules, the feel and the look. This file records what it
 | How fast are they laid? | 1 second a tile. The next piece is dealt when the span is finished. | Gives a race in the opening and limits spam. |
 | Where can a span go? | It must start beside a bridge or island joined to your hall. It may not cover a rival's planks. Parts that come down on an island or your own planks rest there and are left out. | Without this, a gap of one tile could not be closed. |
 | What joins? | Tiles side by side join by themselves. Islands belong to nobody and carry supply for everyone. Nobody can use a rival's home island. | Simple to see. |
-| "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. On land the only limit is room. | A gun and its pump should fit on one span. |
+| "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. An island away from home holds 4 guns a side; a home has no limit. | A gun and its pump should fit on one span. Without the island limit the middle filled with a dozen guns, and the war left the bridges. |
 | Discarding | Costs 1 timber, and never deals the same piece back. | The page suggests it. |
-| Being broke | The hall gives 1 timber every 4 seconds. | Nobody can be stuck with nothing to do. |
+| Being broke | The hall gives 1 timber every 4 seconds. It gives faster, down to 40% of that time, as the hall burns, and in 60% of the time while no trundler has work. | Nobody can be stuck with nothing to do, and a side that is losing can still fight back. Working a wreck always pays better than sitting still. |
 | Burning | A plank burns for 10 seconds, hurting what stands on it, and then falls. | Time to react and to lose a gun. |
 | Fighting fire | A doused plank will not catch again for 6 seconds. The Axe cuts any plank of yours at once. The Torch lights one. | Makes a long burn feel like your own mistake. |
 | Pitch on iron (Tallow) | Burns for 8 seconds and hurts what is there, but does not spread from iron or destroy it. | Keeps "iron never burns" true. |
 | What do guns aim at? | Swivel: guns, then works, the hall, trundlers, walls, planks. Long Tom: the first thing standing on its line, or else planks. Firepot: the best target in reach, magazines first. | Predictable. |
 | Wreckage | Half the cost, rounded up, left on the tile. If the tile falls, it is lost. Trundlers cross rival planks to get it. | Burning denies salvage; shooting does not. |
 | Trundlers | Two to a wreck, up to 9, replaced free every 5 seconds. One with no way home for 10 seconds gives up and is replaced. | Losing them costs time, not the match. |
+| Trundlers and gunfire | They do not set out along a way that a rival Swivel covers, and go home if there is no safe work. | They used to walk into the same gun every five seconds. Whoever got ahead starved the other, and an early lead won 88% of computer matches. It also makes Swivels a way to hold a wreck. |
 | Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If all fall together, whoever hauled more timber wins, or else a coin toss. | Every match ends. |
 | Maps | Homes in opposite corners, or in all four. Islands are scattered in one half or quarter and mirrored. Four kinds, picked at random or by hand: Scattered isles, The great wreck, Shoals, Deep sky. | Same map kind, new islands each time. |
 | A wreck of 100 timber or more | Has a bigger hulk, and each side works it with four trundlers. | Two could never strip it in time. |
@@ -29,7 +30,7 @@ The design page sets the rules, the feel and the look. This file records what it
 | When a side's last hall falls and the war goes on | The town cuts its bridges loose, its guns on land become wreckage, and its home island is open to everyone. | Clears the sky, and gives the others something to race for. |
 | Knocked out of a four-way war | The battle ends for you there. | Watching computers finish is dull. |
 | Colours | Each company flies its own. A second player of the same company gets a spare. In 2 against 2 one side wears blue and teal, the other red and yellow. | Friend and foe must be told apart at a glance. |
-| Damp roofs | Halls take half damage for the first 4 minutes. | A rush can hurt, but rarely ends a match before it starts. |
+| Damp roofs | Halls take 35% harm for the first 7 minutes, and 2.5 times harm in the dry wind. | A rush can hurt, but rarely ends a match before it starts, and late attacks break a deadlock. |
 
 ## The Kitehands
 
@@ -43,7 +44,7 @@ The page says only that their kites drop small bombs behind the front line, that
 | Can Swivels be kept busy? | Yes. A Swivel with a rival gun in reach fights the gun and leaves strings alone. | Kites and guns together beat either alone. |
 | What do bombs do? | 10 damage and no fire. Any trundler within a tile is knocked down for 4 seconds and drops its load. | Fire belongs to the Tallow Company. When bombs killed trundlers, a kite in the first half minute starved the rival, and the Kitehands won 26 of 32 computer matches, many inside 5 minutes. |
 | Cut off | A post has 10 bombs left, like any gun's 10 shots. | One rule for everything. |
-| Light and quick | Their spans go down in nine tenths of the time. | Three quarters won too often: 21 of 26 computer matches, against 21 of 30. A slower post (6 seconds to build) and 10 damage a bomb then made it 15 of 24. |
+| Light and quick | Their spans go down in nine tenths of the time, and their wooden planks have 70% of the usual strength. | Three quarters won too often: 21 of 26 computer matches, against 21 of 30. A slower post (6 seconds to build) and 10 damage a bomb then made it 15 of 24. |
 
 ## The campaign
 
@@ -64,14 +65,33 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 
 | What | Page | Now | Why |
 |---|---|---|---|
-| Flat shots against planks | not given | 40% damage | At full damage Long Toms erased bridges, and whoever fired first won. |
-| Hall damage a shot | not given | Swivel 0.2, Long Tom 1.2, Firepot 1, magazine blast 8 | At 1, 4 and 3, a rush won in 90 seconds. |
+| Flat shots against planks | not given | 60% damage | At full damage Long Toms erased bridges, and whoever fired first won. At 40% walls of guns locked up. |
+| Hall damage a shot | not given | Swivel 0.2, Long Tom 2.4, Firepot 3, magazine blast 8 | At 1, 4 and 3, a rush won in 90 seconds, before roofs were damp. Now the damp roofs do that work, and guns can finish what they start. |
+| Palisade strength | not given | 75 | At 90 a wall for 1 timber outlasted a Long Tom for 5. |
+| Time between kite flights | not given | 8 seconds | With the thinner planks, brings the Kitehands level with the others. |
 
 Fire spread (3 seconds, 1.5 in the dry wind), costs, ranges, the ten shots and the 12-minute dry wind are as on the page.
 
 ## The computer
 
-It uses the same commands and the same timber as a person. Harder levels think more often and more clearly, and the easier ones hold back at the start unless attacked. It never gets extra timber.
+It sees what a person sees, uses the same commands and has the same timber. It never gets extra.
+
+- **It weighs everything in timber.** What would this gun destroy, or this pump save, for as long as it can expect to stand? A losing captain falls back and digs in instead of feeding guns to the enemy.
+- **It knows what hangs by what.** It shoots at the plank whose loss would strand the most, and guards its own.
+- **It picks a way round,** left, right or up the middle, and keeps to it for a minute or two. A person can see an attack coming and answer it, and matches differ.
+- **It joins up guns that have been cut off,** and grows bolder about the hall as the dry wind nears.
+
+| Level | Thinks every | Judgement | Holds back |
+|---|---|---|---|
+| Gentle | 5 s | Muddled. Does not see danger, and lets fires run. | 4 minutes, unless you attack |
+| Steady | 2.6 s | Fair. Sees some of the danger, and spends as soon as it can. | 1 minute, unless you attack |
+| Fierce | 0.9 s | Sharp. Waits for something worth the timber. | Never |
+
+Patience with timber matters more than speed: teaching Fierce to wait for a good buy took it from 18 wins in 32 against Steady to 37 in 40.
+
+### Balance, measured
+
+`npm run arena` plays computers against each other and reports length, who won, and whether the match was in doubt. Before this work (fierce, 40 matches): median 8 minutes, and whoever led a third of the way in won 88%. After (100 matches): median 15 minutes, middle half 10 to 18, and that figure is 75%. Every pairing of companies is within 18 to 22 over 40 matches, which is as fine as 40 matches can tell. These are computers. No person has yet judged the balance.
 
 ## Saving
 

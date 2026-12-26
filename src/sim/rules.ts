@@ -66,23 +66,24 @@ export interface CompanyRule {
   name: string; leader: string; blurb: string; color: number;
   ironWeight: number; ironSlots: number; pitchBurn: number;
   layTime: number; // share of the usual time to lay a span
+  plank: number; // and of the usual strength of a wooden plank
 }
 
 export const COMPANIES: Record<CompanyId, CompanyRule> = {
   ironwrights: {
     name: 'The Ironwrights', leader: 'Dame Ottoline Grist', color: 0x1f63a8,
     blurb: 'Slow and hard to shift. Dealt iron twice as often, and theirs holds two guns.',
-    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1,
+    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1, plank: 1,
   },
   tallow: {
     name: 'The Tallow Company', leader: 'Big Tam Carrow', color: 0xb5281c,
     blurb: 'They would burn their own bridge to win. Their pitch keeps burning, even on iron.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1,
+    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1, plank: 1,
   },
   kitehands: {
     name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
-    blurb: 'Light and quick. Their spans go down faster, and their kites drop bombs behind the line until a string is cut.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9,
+    blurb: 'Light and quick. Their spans go down faster but are thinner, and their kites drop bombs behind the line until a string is cut.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9, plank: 0.7,
   },
 };
 
@@ -112,7 +113,7 @@ export const KITE = {
   fall: 0.6, // seconds for a bomb to reach the ground
   splash: 1.1, // trundlers this close to a bomb are knocked down
   stun: 4, // seconds before they get up
-  rearm: 6, // seconds at the post between flights
+  rearm: 8, // seconds at the post between flights
   string: 3, // Swivel hits that cut it
   sew: 20, // seconds to make a new kite after that
   look: 0.5, // it thinks again about its target this often
