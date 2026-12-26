@@ -258,7 +258,7 @@ export class Captain {
       if (!calm && danger > 0)
         for (const g of guns)
           for (const f of foeGuns) {
-            if (f.type === 'firepot') continue;
+            if (f.type === 'firepot' || f.type === 'kite') continue;
             if (f.type === 'longtom' ? !inLine(f, g.cell) : w.dist(f.cell, g.cell) > 4.5) continue;
             if (w.dist(g.cell, c) > 1.5 || w.dist(f.cell, c) >= w.dist(f.cell, g.cell)) continue;
             const dx = w.x(f.cell) - w.x(c), dz = w.z(f.cell) - w.z(c);

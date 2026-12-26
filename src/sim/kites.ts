@@ -23,12 +23,12 @@ export function guards(w: World, owner: number, from: number, to: number, swivel
 }
 
 export const swivelsAgainst = (w: World, owner: number): Build[] =>
-  w.state.builds.filter((b): b is Build => !!b && b.type === 'swivel' && b.ammo > 0 && w.hostile(b.owner, owner));
+  w.state.builds.filter((b): b is Build => !!b && b.type === 'swivel' && b.ammo > 0 && w.state.players[b.owner].alive && w.hostile(b.owner, owner));
 
 /** What a bomb on this cell would be worth, leaving out how well it is guarded. Trundlers are added by `pickTarget`. */
 export function prize(w: World, owner: number, cell: number): number {
   const s = w.state, b = s.builds[cell], t = s.tiles[cell];
-  if (b && w.hostile(b.owner, owner)) return b.type === 'palisade' ? 4 : b.type === 'magazine' ? 60 : BUILDS[b.type].gun ? 24 : 30;
+  if (b && w.hostile(b.owner, owner)) return b.type === 'palisade' ? 4 : b.type === 'magazine' ? 60 : BUILDS[b.type].gun ? 24 : 34;
   const h = w.hallAt(cell);
   if (h >= 0 && w.hostile(h, owner)) return 14;
   return t && w.hostile(t.owner, owner) ? 3 : 0;
@@ -39,16 +39,19 @@ export function pickTarget(w: World, owner: number, post: number, current = -1):
   const s = w.state, swivels = swivelsAgainst(w, owner);
   const walkers = new Map<number, number>();
   for (const t of s.trundlers)
-    if (w.hostile(t.owner, owner)) walkers.set(t.next >= 0 ? t.next : t.cell, t.load ? 28 : 20);
+    if (w.hostile(t.owner, owner)) {
+      const c = t.next >= 0 ? t.next : t.cell;
+      walkers.set(c, Math.max(walkers.get(c) ?? 0, t.load ? 30 : 26));
+    }
   let best = -1, bestScore = 0;
   for (let c = 0; c < s.tiles.length; c++) {
     const d = w.dist(post, c);
     if (d <= GUN.min || d > GUN.range + 0.5) continue;
-    let score = Math.max(prize(w, owner, c), walkers.get(c) ?? 0);
-    if (score <= 0) continue;
-    score += (c === current ? KITE.loyalty : 0) - d * 0.3 - guards(w, owner, post, c, swivels) * KITE.shy;
+    const worth = Math.max(prize(w, owner, c), walkers.get(c) ?? 0);
+    if (worth <= 0) continue;
+    let score = worth + (c === current ? KITE.loyalty : 0) - d * 0.3 - guards(w, owner, post, c, swivels) * KITE.shy;
     // A kite with nothing better to do still goes, however well guarded.
-    score = Math.max(score, 0.01 * (20 - d));
+    score = Math.max(score, worth * 0.01 - d * 0.001);
     if (score > bestScore) { best = c; bestScore = score; }
   }
   return best;
@@ -73,7 +76,7 @@ export function hitString(w: World, h: Shot) {
   if (!k || (k.phase !== 'out' && k.phase !== 'back')) return;
   k.string--;
   if (k.string > 0) { w.events.push({ e: 'snag', cell: h.to, owner: k.owner }); return; }
-  w.events.push({ e: 'cut', kite: k.id, cell: h.to, owner: k.owner });
+  w.events.push({ e: 'cut', kite: k.id, cell: h.to, owner: k.owner, by: h.owner });
   k.phase = 'sewing';
   k.timer = secs(KITE.sew);
   k.x = w.x(k.cell); k.z = w.z(k.cell);
@@ -101,16 +104,24 @@ export function landBomb(w: World, h: Shot) {
 export function stepKites(w: World) {
   const s = w.state;
   for (const b of s.builds)
-    if (b && b.type === 'kite' && b.readyAt === s.tick)
-      s.kites.push({
+    if (b && b.type === 'kite' && b.readyAt === s.tick) {
+      // A kite still being sewn when its post went is finished at the next one, so rebuilding saves no time.
+      const half = s.kites.find(k => k.owner === b.owner && k.post < 0);
+      if (half) {
+        half.post = b.id; half.cell = b.cell;
+        half.x = w.x(b.cell); half.z = w.z(b.cell);
+      } else s.kites.push({
         id: s.nextId++, owner: b.owner, post: b.id, cell: b.cell, x: w.x(b.cell), z: w.z(b.cell),
         phase: 'home', to: -1, bombs: 0, string: KITE.string, timer: 0,
       });
+    }
   const kept: Kite[] = [];
   for (const k of s.kites) {
     const post = s.builds[k.cell];
-    if (post?.id !== k.post) {
-      if (k.phase !== 'sewing') w.events.push({ e: 'cut', kite: k.id, cell: k.cell, owner: k.owner });
+    if (k.post < 0 || post?.id !== k.post) {
+      if (k.phase !== 'sewing') { w.events.push({ e: 'cut', kite: k.id, cell: k.cell, owner: k.owner, by: -1 }); continue; }
+      k.post = k.to = -1;
+      if (--k.timer > 0) kept.push(k);
       continue;
     }
     kept.push(k);

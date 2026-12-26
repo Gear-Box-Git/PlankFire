@@ -82,7 +82,7 @@ export interface Shot {
 export interface Kite {
   id: number;
   owner: number;
-  post: number; // id of the build that flies it
+  post: number; // id of the build that flies it, or -1 if that went while a new kite was being sewn
   cell: number; // where that build stands
   x: number; z: number;
   phase: 'home' | 'out' | 'back' | 'sewing';
@@ -149,6 +149,6 @@ export type SimEvent =
   | { e: 'hallhit'; player: number; hp: number }
   | { e: 'launch'; cell: number; owner: number }
   | { e: 'snag'; cell: number; owner: number } // a string is hit but holds
-  | { e: 'cut'; kite: number; cell: number; owner: number } // a kite is lost
+  | { e: 'cut'; kite: number; cell: number; owner: number; by: number } // a kite is lost; `by` is -1 if its post went
   | { e: 'dry' }
   | { e: 'over'; winner: number };

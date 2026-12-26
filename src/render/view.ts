@@ -189,7 +189,7 @@ export class BattleView {
         const b = s.builds[e.shot.from];
         const fx = this.w.x(e.shot.from), fz = this.w.z(e.shot.from), tx = this.w.x(e.shot.to), tz = this.w.z(e.shot.to);
         const len = Math.hypot(tx - fx, tz - fz) || 1, dx = (tx - fx) / len, dz = (tz - fz) / len;
-        if (b) this.recoil.set(b.id, 1);
+        if (b && e.shot.type !== 'kite') this.recoil.set(b.id, 1); // a bomb starts over its target
         if (e.shot.type === 'firepot') this.fx.muzzle(fx, 1, fz, 0, 0, 1.1);
         else if (e.shot.type !== 'kite') this.fx.muzzle(fx + dx * (e.shot.type === 'longtom' ? 1.05 : 0.75), 0.68, fz + dz * (e.shot.type === 'longtom' ? 1.05 : 0.75), dx, dz, e.shot.type === 'longtom' ? 1.5 : 0.8);
         const kind = BALLS[e.shot.type === 'firepot' ? 'pitch' : e.shot.type === 'longtom' ? 'big' : e.shot.type === 'kite' ? 'bomb' : 'small'];

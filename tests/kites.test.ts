@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Captain } from '../src/ai/captain';
 import { buildMap } from '../src/sim/map';
+import { guards, pickTarget } from '../src/sim/kites';
 import { BUILDS, KITE, SUPPLY, TICKS, TILE, type BuildType, type CompanyId } from '../src/sim/rules';
 import type { SimEvent } from '../src/sim/state';
 import { World, fingerprint } from '../src/sim/world';
@@ -89,6 +90,26 @@ describe('kites', () => {
     w.issue(0, { do: 'axe', cell: post.cell });
     expect(count(run(w, 0.1), 'cut')).toBe(1);
     expect(w.state.kites.length).toBe(0);
+  });
+  it('cannot be had sooner by pulling the post down and building another', () => {
+    const { w, post, target } = flight();
+    put(w, 1, 'swivel', target).hp = 1e6;
+    while (w.state.kites[0]?.phase !== 'sewing') w.step();
+    w.drain();
+    w.issue(0, { do: 'axe', cell: post.cell });
+    expect(w.issue(0, { do: 'build', type: 'kite', cell: at(w, 6, 27), dir: 0 })).toBe(true);
+    expect(bombs(run(w, KITE.sew - 1))).toBe(0);
+    expect(w.state.kites.length).toBe(1);
+    expect(bombs(run(w, 8))).toBeGreaterThan(0);
+  });
+  it('still pick the best target when everything is guarded', () => {
+    const { w } = flight();
+    const pump = put(w, 1, 'pump', at(w, 15, 25));
+    planks(w, 1, [13, 14, 15, 16].map(x => at(w, x, 27)));
+    for (const x of [13, 14, 15, 16]) put(w, 1, 'swivel', at(w, x, 27));
+    expect(pickTarget(w, 0, at(w, 6, 25))).toBe(pump.cell);
+    w.state.players[1].alive = false;
+    expect(guards(w, 0, at(w, 6, 25), pump.cell)).toBe(0);
   });
   it('run out of bombs when cut off', () => {
     const w = arena();

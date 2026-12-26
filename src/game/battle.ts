@@ -236,9 +236,9 @@ export class Battle {
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
         if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm(); });
         if (e.e === 'cutoff' && e.owner !== this.me) this.once('cut2', 12, () => this.hud.say('You cut off rival guns', true));
-        if (e.e === 'launch' && e.owner !== this.me) this.once('kites', 90, () => { this.hud.say('Rival kites! Swivels under the string can cut it'); this.sound.alarm(); });
-        if (e.e === 'cut' && e.owner === this.me) this.once('string', 6, () => this.hud.say(`A kite is lost. The next takes ${KITE.sew} seconds to sew`));
-        if (e.e === 'cut' && e.owner !== this.me) this.once('string2', 6, () => this.hud.say('You cut a kite string', true));
+        if (e.e === 'launch' && w.hostile(e.owner, this.me)) this.once('kites', 90, () => { this.hud.say('Rival kites! Swivels under the string can cut it'); this.sound.alarm(); });
+        if (e.e === 'cut' && e.owner === this.me && e.by >= 0) this.once('string', 6, () => this.hud.say(`A kite is lost. The next takes ${KITE.sew} seconds to sew`));
+        if (e.e === 'cut' && e.by === this.me) this.once('string2', 6, () => this.hud.say('You cut a kite string', true));
         if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
           this.hud.hit(e.player === this.me);

@@ -35,12 +35,12 @@ export function kiteSites(w: World, player: number): (cell: number) => number {
 /** How much a Swivel on each cell would help against the kites that have been troubling us. */
 export function stringWatch(w: World, player: number): (cell: number) => number {
   const s = w.state, reach = BUILDS.swivel.gun!.range + 0.5;
-  const mine = s.builds.filter((b): b is Build => !!b && b.type === 'swivel' && !w.hostile(b.owner, player));
+  const mine = s.builds.filter((b): b is Build => !!b && b.type === 'swivel' && s.players[b.owner].alive && !w.hostile(b.owner, player));
   const passes = (k: { cell: number; to: number }, c: number) =>
     nearString(w.x(k.cell), w.z(k.cell), w.x(k.to), w.z(k.to), w.x(c), w.z(c)).d <= reach;
   // Two Swivels under a string are enough.
   const strings = s.kites
-    .filter(k => k.to >= 0 && w.hostile(k.owner, player))
+    .filter(k => k.to >= 0 && s.players[k.owner].alive && w.hostile(k.owner, player))
     .map(k => ({ cell: k.cell, to: k.to, need: Math.max(0, 5 - 2.5 * mine.filter(b => passes(k, b.cell)).length) }))
     .filter(k => k.need > 0);
   return cell => strings.reduce((sum, k) => sum + (passes(k, cell) ? k.need : 0), 0);
