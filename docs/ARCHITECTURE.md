@@ -7,6 +7,7 @@ src/sim/      the match itself. No drawing, no page, no clock, no Math.random.
   world.ts      orders, supply, one tick, winning
   fire.ts guns.ts trundlers.ts   one system each
   map.ts        plans -> maps, and the scattered map
+src/campaign/ missions: maps laid by hand, goals, scripts and what is said
 src/ai/       computer players: read the World, return commands
 src/render/   draws a World; never changes it
 src/audio/    sound and music, made from oscillators
@@ -33,9 +34,21 @@ Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -
 
 - **A way to play** is a `Mode` in its own file in `src/menus`, added to the list in `modes.ts`. It gets a button on the main menu. `skirmish.ts` is the smallest example.
 - **A screen** is a function that fills an empty sheet. `m.open(screen)` puts it on top, `m.back()` takes it off, and coming back to a screen builds it again. `m.button`, `m.pick`, `m.slider` and `m.row` make its parts; `m.onLeave` tidies up.
-- **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between.
+- **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between. Record a win in `finished`, which runs the moment the battle is decided; `ended` comes five seconds later, and the player may have closed the game.
 - **A setting** goes in `FRESH` in `src/game/settings.ts` and in `src/menus/options.ts`. `whenSettingsChange` puts it into effect.
+- **A key** is an action in `src/game/keys.ts`. Never write a letter in a text: `kbd('axe')` gives the key the person chose, and `{axe}` does the same inside the tips.
+- **Saved battles** are in `src/game/saves.ts`. A saved battle is `Battle.save()`: the plan, `World.state` and each captain's memory. New fields in `State` make old saves refuse to load by themselves; if the meaning of a field changes, raise `VERSION`. Campaign progress is `progress` in the same file, with `missionWon` to record a win.
 
 ## Who is in a battle
 
 `BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival.
+
+## Missions
+
+A mission is a `Mission` in `src/campaign/act*.ts`: a map, seats, goals, beats and lines. `Story` runs its script after every tick, and `Guide` shows it. `story.ts` and everything it uses draws nothing, so missions are tested without a screen.
+
+- **Rules** that differ go in `limits` (one player) or `twist` (everyone). They are part of `State`, so the simulation still knows nothing of missions.
+- **Goals** stay met once met. When all are met the mission is won, as it is when every rival hall has burnt. `fails` are other ways to lose.
+- **Beats** make things happen, through `Stage`. A beat keeps nothing in variables: what it must remember goes in `stage.memory`, which is saved with the battle.
+- **A seat with no level** does nothing by itself. Puzzle missions use that.
+- `npx vite-node tools/mission.ts <id> steady 5` prints the map and lets a computer play the mission five times. `node tools/campaignplay.mjs`, after a build, plays the lessons with a real mouse and takes a picture of every mission.

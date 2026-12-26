@@ -1,14 +1,25 @@
+import { canFill, fill, isFull } from '../game/screen';
 import { applySettings, saveSettings, settings } from '../game/settings';
+import { keyboard } from './keyboard';
 import { heading, type Screen } from './menus';
 
 export const options: Screen = (s, m) => {
   const change = (f: () => void) => { f(); saveSettings(); applySettings(); };
+  const onOff = [[true, 'On'], [false, 'Off']] as const;
+  s.classList.add('broad', 'columns');
   s.append(
     heading('Settings'),
     m.slider('Sound', settings.volume, v => change(() => (settings.volume = v))),
     m.slider('Music', settings.music, v => change(() => (settings.music = v))),
     m.pick('Pixels', [[1, 'Fine'], [2, 'Classic'], [3, 'Chunky']], () => settings.pixel, v => change(() => (settings.pixel = v))),
-    m.pick('First-battle tips', [[true, 'On'], [false, 'Off']], () => !settings.taught, v => change(() => (settings.taught = !v))),
-    m.row(m.backButton()),
+    m.pick('Size of text and buttons', [[0.85, 'Small'], [1, 'Usual'], [1.2, 'Large']], () => settings.size, v => change(() => (settings.size = v))),
+  );
+  if (canFill) s.append(m.pick('Full screen', onOff, isFull, v => { settings.full = v; saveSettings(); void fill(v); }));
+  s.append(
+    m.pick('Scrolling', [[0.6, 'Slow'], [1, 'Medium'], [1.7, 'Fast']], () => settings.scroll, v => change(() => (settings.scroll = v))),
+    m.pick('Scroll at the edge of the screen', onOff, () => settings.edge, v => change(() => (settings.edge = v))),
+    m.pick('Shaking and flashing', onOff, () => settings.shake, v => change(() => (settings.shake = v))),
+    m.pick('First-battle tips', onOff, () => !settings.taught, v => change(() => (settings.taught = !v))),
+    m.row(m.backButton(), m.button('Keys', () => m.open(keyboard))),
   );
 };

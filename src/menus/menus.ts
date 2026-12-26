@@ -1,5 +1,6 @@
 import type { Sound } from '../audio/sound';
-import type { Battle, BattlePlan } from '../game/battle';
+import { newId, type Battle, type BattlePlan } from '../game/battle';
+import type { Save, SavedBattle } from '../game/saves';
 import { el } from '../ui/hud';
 
 /** A screen fills an empty sheet. It is run again whenever the person comes back to it, so it always shows the latest. */
@@ -16,10 +17,14 @@ export interface Mode {
   blurb: string;
   /** Opened from the main menu. Call `m.start(plan)` when the person is ready. */
   open: Screen;
+  /** The moment one of this mode's battles is decided, before the end screen: record the result here. */
+  finished?: (battle: Battle, won: boolean) => void;
   /** Shown when one of this mode's battles is over. Without it, the usual end screen is. */
   ended?: (battle: Battle, won: boolean) => Screen;
   /** Other people are in this battle: it cannot be paused, saved or restarted. */
   live?: boolean;
+  /** What a saved battle is called in the list. */
+  saveName?: (battle: Battle) => string;
   /** The person walked out of a battle before it was over. */
   left?: (battle: Battle) => void;
 }
@@ -28,7 +33,7 @@ export interface Host {
   sound: Sound;
   battle(): Battle;
   mode(battle: Battle): Mode;
-  start(plan: BattlePlan): void;
+  start(plan: BattlePlan, saved?: SavedBattle): void;
   /** Show two computers fighting behind the main menu. */
   demo(): void;
 }
@@ -38,14 +43,10 @@ export class Menus {
   private pile: Screen[] = [];
   private cover: HTMLElement | null = null;
   private leave: (() => void)[] = [];
+  private grabbed: ((e: KeyboardEvent | null) => void) | null = null;
 
   constructor(private root: HTMLElement, readonly host: Host, private title: Screen) {
-    // While a menu is open, no key reaches the battle beneath it.
-    addEventListener('keydown', e => {
-      if (!this.cover) return;
-      e.stopPropagation();
-      this.key(e);
-    }, true);
+    addEventListener('keydown', e => { if (this.cover) this.key(e); }, true);
   }
 
   get isOpen() { return !!this.cover; }
@@ -80,14 +81,25 @@ export class Menus {
 
   start(plan: BattlePlan) { this.close(); this.host.start(plan); }
 
+  /** Go on with a saved battle. One kept on purpose becomes a battle of its own, so that it never replaces a later autosave. */
+  resume(save: Save) {
+    this.close();
+    this.host.start(save.battle.plan, save.auto ? save.battle : { ...save.battle, id: newId() });
+  }
+
+  /** Hand the next key press to `f` instead of the menu; null if the screen goes away first. */
+  grab(f: (e: KeyboardEvent | null) => void) { const was = this.grabbed; this.grabbed = f; was?.(null); }
+
   /** Call `f` when the screen being built goes away or is rebuilt: to hang up a call, stop a timer. */
   onLeave(f: () => void) { this.leave.push(f); }
 
   private draw() {
+    this.grabbed = null;
     for (const f of this.leave.splice(0)) f();
     this.cover?.remove();
     this.cover = null;
     const screen = this.pile.at(-1);
+    this.host.battle().covered = !!screen;
     if (!screen) return;
     const cover = el('div', this.atHome ? 'cover title' : 'cover'), sheet = el('div', 'sheet');
     this.cover = cover;
@@ -102,13 +114,24 @@ export class Menus {
   private stops = () => [...this.cover!.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')];
 
   private key(e: KeyboardEvent) {
+    if (this.grabbed) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return;
+      const f = this.grabbed;
+      this.grabbed = null;
+      f(e);
+      return;
+    }
     const typing = e.target instanceof HTMLInputElement;
-    if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) this.back(); return; }
+    // A key held down must not run on through whatever opens next.
+    if (e.repeat && !typing && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.back(); return; }
     if (e.key === 'Tab') {
       // Keep the keyboard inside the menu.
       const all = this.stops(), at = all.indexOf(document.activeElement as HTMLElement);
       if (at < 0 || at === (e.shiftKey ? 0 : all.length - 1)) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0)?.focus(); }
-    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') || (!typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
+    } else if (!(e.target instanceof HTMLSelectElement) && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (!typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')))) {
       e.preventDefault();
       const all = this.stops(), at = all.indexOf(document.activeElement as HTMLElement);
       all[(at + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : all.length - (at < 0 ? 0 : 1))) % all.length]?.focus();

@@ -1,7 +1,7 @@
 import type { Level } from '../ai/captain';
 import type { Line, Mission } from '../campaign/mission';
 import { ACTS, missionById, MISSIONS, planFor } from '../campaign/missions';
-import { missionWon, progress, saveProgress } from '../game/progress';
+import { missionWon, progress, saveProgress } from '../game/saves';
 import { COMPANIES } from '../sim/rules';
 import { FACES } from '../ui/faces';
 import { el } from '../ui/hud';
@@ -70,10 +70,13 @@ export const campaign: Mode = {
   name: 'Campaign',
   blurb: 'Eighteen battles, each with a twist. The first three teach the game.',
   open: list,
+  saveName: battle => missionById(battle.plan.mission!.id).name,
+  finished(battle, won) {
+    const { id, level } = battle.plan.mission!;
+    if (won) missionWon(id, battle.world.state.tick, level);
+  },
   ended(battle, won) {
-    const { id, level: at } = battle.plan.mission!, mission = missionById(id), n = MISSIONS.indexOf(mission);
-    // Recorded here and not in the screen, which is built again each time it is shown.
-    if (won) missionWon(id, battle.world.state.tick, at);
+    const { id } = battle.plan.mission!, mission = missionById(id), n = MISSIONS.indexOf(mission);
     return (s, m) => {
       s.append(heading(won ? `${mission.name}: won` : `${mission.name}: lost`));
       if (!won) {

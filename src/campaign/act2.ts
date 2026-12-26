@@ -34,7 +34,7 @@ export const ACT2: Mission[] = [
     goals: [
       {
         id: 'burn', text: 'Burn the rival hall', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
-        lesson: 'A Firepot throws from 3 to 9 tiles, over any wall, but cannot touch what is closer. Your pitch burns even on iron, though it will not spread from it. When Swivels creep up, set your own bridge alight with the Torch, <kbd>T</kbd>, and let it burn under them.',
+        lesson: 'A Firepot throws from 3 to 9 tiles, over any wall, but cannot touch what is closer. Your pitch burns even on iron, though it will not spread from it. When Swivels creep up, set your own bridge alight with the Torch, {torch}, and let it burn under them.',
       },
     ],
     beats: [

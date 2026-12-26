@@ -2,6 +2,7 @@ import type { Point } from '../campaign/mission';
 import type { Story } from '../campaign/story';
 import type { BattleView } from '../render/view';
 import { el } from '../ui/hud';
+import { keyed } from './keys';
 import { FACES } from '../ui/faces';
 
 /** Shows a mission as it goes: what is to be done, who is speaking, and where to look. */
@@ -39,7 +40,7 @@ export class Guide {
         this.talk.innerHTML = `${FACES[line.who].svg}<div><strong>${FACES[line.who].name}</strong><span></span></div>`;
         this.talk.querySelector('span')!.textContent = line.text;
         this.talk.append(more);
-      } else this.talk.innerHTML = lesson ?? '';
+      } else this.talk.innerHTML = keyed(lesson ?? '');
     }
     this.point(now?.point?.(story.stage) ?? null, view, holding);
   }
@@ -49,6 +50,9 @@ export class Guide {
     if (card !== this.card) { this.card?.classList.remove('look'); card?.classList.add('look'); this.card = card; }
     const at = p?.cell !== undefined && (!p.card || holding) ? view.project(p.cell, 0.4) : null;
     this.arrow.hidden = !at;
-    if (at) this.arrow.style.transform = `translate(${Math.min(0.97, Math.max(0.03, at.u)) * innerWidth}px, ${Math.min(0.8, Math.max(0.1, at.v)) * innerHeight}px)`;
+    if (at) {
+      this.arrow.style.left = `${Math.min(0.97, Math.max(0.03, at.u)) * 100}%`;
+      this.arrow.style.top = `${Math.min(0.8, Math.max(0.1, at.v)) * 100}%`;
+    }
   }
 }

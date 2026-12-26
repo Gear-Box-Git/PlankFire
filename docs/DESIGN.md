@@ -24,6 +24,21 @@ The design page sets the rules, the feel and the look. This file records what it
 | Ending | From 17 minutes each hall loses 1 strength every 3 seconds. If both fall together, whoever hauled more timber wins, or else a coin toss. |
 | Damp roofs | Halls take half damage for the first 4 minutes. | A rush can hurt, but rarely ends a match before it starts. | Every match ends. |
 
+## The campaign
+
+The page gives the hero (Pim Underhay, hired by whoever is losing), four twists and the ending. The rest is decided here.
+
+| Question | Decision | Why |
+|---|---|---|
+| Shape | Four acts. Pim works for the Ironwrights, then the Tallow Company, then the Kitehands, and is alone at the end. Each act ends with the hirer winning, so Pim moves on. | "Hired by whoever is losing" becomes the plot, and each company is played for long enough to know it. |
+| Tutorial | Missions 1 to 3, one idea each: build and shoot; fire; going round, and supply. Lessons stay up until done, and an arrow shows where. | A stranger learns by doing, in real battles with something to win. |
+| Order | Each mission opens the next. After a loss a mission can be skipped. | Nobody is stuck for good. |
+| Levels | Gentle, Steady or Fierce, chosen before each mission. Puzzles and lessons are the same at every level. | |
+| Fair play | A rival in a mission may start with less timber, or be given it more slowly, never more or faster than usual. | The computer never cheats. |
+| One long bridge | Each span starts from your newest one that still stands, or from any side of a neutral island it touches. | The page asks for a win with one long bridge; islands on the way keep it a battle. |
+| Burning behind | Pim's camp moves from island to island, giving 6 timber at each, and the planks behind catch fire on arrival. | Supply runs from the hall, which is lost here. |
+| Hand-made maps | Missions always have the same map and first pieces. | A puzzle must be the same puzzle when tried again. |
+
 ## Numbers that moved
 
 | What | Page | Now | Why |
@@ -36,6 +51,10 @@ Fire spread (3 seconds, 1.5 in the dry wind), costs, ranges, the ten shots and t
 ## The computer
 
 It uses the same commands and the same timber as a person. Harder levels think more often and more clearly, and the easier ones hold back at the start unless attacked. It never gets extra timber.
+
+## Saving
+
+A battle is kept automatically every minute, whenever it is paused, and when the game is closed, so nobody loses one by leaving. The last three battles are kept this way and up to twenty more on purpose. A finished battle drops its automatic save, so a loss cannot be undone by accident, but a deliberate save stays. Battles with other people are never saved.
 
 ## Look
 

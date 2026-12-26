@@ -39,17 +39,17 @@ export const ACT1: Mission[] = [
     goals: [
       {
         id: 'span', text: 'Lay a span', done: s => s.my.stats.laid > 0,
-        lesson: 'You always hold three pieces of bridge. Click the first one below, or press <kbd>1</kbd>. Then click the sky beside your island, on the side where the shipwreck lies. <kbd>R</kbd> turns a piece round.',
+        lesson: 'You always hold three pieces of bridge. Click the first one below, or press {span1}. Then click the sky beside your island, on the side where the shipwreck lies. {turn} turns a piece round.',
         point: s => ({ card: 'Span 1', cell: shore(s, 0, 15, 20) }),
       },
       {
         id: 'reach', text: 'Reach the shipwreck', done: s => s.reached(2),
-        lesson: 'Keep building until your bridge touches the island with the wreck. A span costs 1 timber. If no piece suits you, the small arrows beside it swap it for 1 timber. Drag the picture or use <kbd>W A S D</kbd> to look about.',
+        lesson: 'Keep building until your bridge touches the island with the wreck. A span costs 1 timber. If no piece suits you, the small arrows beside it swap it for 1 timber. Drag the picture or use {up} {left} {down} {right} to look about.',
         point: s => ({ card: 'Span 1', cell: shore(s, -1, 15, 20) }),
       },
       {
         id: 'haul', text: 'Bring timber home', count: s => `${Math.min(6, s.my.stats.hauled)} of 6`, done: s => s.my.stats.hauled >= 6,
-        lesson: 'Your trundlers, the striped beetles, do this by themselves. Timber is your only money, and every wreck runs out in the end. <kbd>F</kbd> makes time run faster.',
+        lesson: 'Your trundlers, the striped beetles, do this by themselves. Timber is your only money, and every wreck runs out in the end. {speed} makes time run faster.',
       },
       {
         id: 'toward', text: 'Build toward the toll house', done: s => s.w.state.tiles.some((t, c) => t?.owner === s.me && t.liveAt <= s.w.state.tick && s.w.z(c) < 17),
@@ -58,7 +58,7 @@ export const ACT1: Mission[] = [
       },
       {
         id: 'gun', text: 'Plant two Swivels', count: s => `${Math.min(2, s.builds(s.me, 'swivel').length)} of 2`, done: s => s.builds(s.me, 'swivel').length >= 2 || s.builds(RIVAL, 'gun').length === 0,
-        lesson: 'Choose the Swivel below, or press <kbd>4</kbd>, and click your bridge or an island you have reached. The shading shows how far it can shoot. Guns aim and fire by themselves. Most pieces hold one gun; a Deck holds two.',
+        lesson: 'Choose the Swivel below, or press {build1}, and click your bridge or an island you have reached. The shading shows how far it can shoot. Guns aim and fire by themselves. Most pieces hold one gun; a Deck holds two.',
         point: () => ({ card: 'Swivel' }),
       },
       {
@@ -68,7 +68,7 @@ export const ACT1: Mission[] = [
       },
       {
         id: 'burn', text: 'Burn the toll house', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive,
-        lesson: 'Bring a gun within reach of the big red roof. A Swivel must be 4 tiles away or less. A Long Tom hits six times as hard from up to 12, but only straight ahead: <kbd>R</kbd> turns it.',
+        lesson: 'Bring a gun within reach of the big red roof. A Swivel must be 4 tiles away or less. A Long Tom hits six times as hard from up to 12, but only straight ahead: {turn} turns it.',
         point: s => ({ cell: s.w.state.map.halls[RIVAL].cells[1] }),
       },
     ],
@@ -93,7 +93,7 @@ export const ACT1: Mission[] = [
     goals: [
       {
         id: 'fire', text: 'Stop the first fire', done: s => s.since('spark') > 2 && s.burning().length === 0,
-        lesson: 'First, bridge your way to either wreck. When a fire starts, take the Axe with <kbd>X</kbd> and cut a plank <em>ahead</em> of the flames. Fire cannot cross a gap, and you can close it again with one span. A lifted drawbridge or an iron span stops it too.',
+        lesson: 'First, bridge your way to either wreck. When a fire starts, take the Axe with {axe} and cut a plank <em>ahead</em> of the flames. Fire cannot cross a gap, and you can close it again with one span. A lifted drawbridge or an iron span stops it too.',
         point: s => (s.since('spark') < 0 ? null : { card: 'Axe', cell: s.burning()[0] }),
       },
       {

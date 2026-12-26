@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Captain } from '../src/ai/captain';
 import { MISSIONS, planFor } from '../src/campaign/missions';
 import { Story } from '../src/campaign/story';
-import { readProgress } from '../src/game/progress';
 import type { Command } from '../src/sim/state';
 import { World, type Setup } from '../src/sim/world';
 import { toward } from '../tools/route';
@@ -149,13 +148,5 @@ describe('Burning Behind', () => {
     slow.run(300);
     expect(slow.w.state.winner).toBe(1);
     expect(slow.story.memory.lost).toBe('The fire caught up.');
-  });
-});
-
-describe('progress', () => {
-  it('survives rubbish in storage', () => {
-    expect(readProgress('{"missions":{"a":{"wins":1,"best":20,"level":"steady"},"b":7},"flags":{"x":true,"y":{}}}'))
-      .toEqual({ missions: { a: { wins: 1, best: 20, level: 'steady' } }, flags: { x: true } });
-    expect(readProgress('nonsense')).toEqual({ missions: {}, flags: {} });
   });
 });

@@ -19,7 +19,7 @@ export interface Goal {
   done(s: Stage): boolean;
   /** How far along it is, shown after the text. */
   count?(s: Stage): string;
-  /** Help that stays on screen while this is the next goal. HTML, for the keys. */
+  /** Help that stays on screen while this is the next goal. `{axe}` becomes the key for that action: see keys.ts. */
   lesson?: string;
   point?(s: Stage): Point | null;
 }
