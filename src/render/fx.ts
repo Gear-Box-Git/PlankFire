@@ -74,7 +74,7 @@ export class Effects {
     const g = rnd(0.75, 1) * (1 - dark * 0.8);
     const base = new THREE.Color(g * 0.56, g * 0.54, g * 0.56).getHex();
     this.emit('puff', x + rnd(-0.1, 0.1), y, z + rnd(-0.1, 0.1), {
-      vx: rnd(0, 0.1), vz: rnd(-0.1, 0), vy: rnd(0.95, 1.25), size: 0.13 * big, grow: 0.12 * big, life: rnd(2.2, 3.1), color: base, fade: 0xb4b5ba,
+      vx: rnd(0, 0.1), vz: rnd(-0.1, 0), vy: rnd(0.95, 1.25), size: 0.13 * big, grow: 0.12 * big, life: rnd(2, 2.9), color: base, fade: 0xb4b5ba,
     });
   }
 
@@ -135,7 +135,7 @@ export class Effects {
   /** Firelight on whatever is underneath. Called every frame. */
   glow(x: number, y: number, z: number, strength = 1) {
     const flicker = 0.85 + 0.15 * Math.sin(this.frame * 0.7 + x * 5 + z * 3);
-    this.put('halo', x, y, z, 0.98, 1, 0.94, 0, 0, this.c.setRGB(0.75 * strength * flicker, 0.27 * strength * flicker, 0.04 * strength));
+    this.put('halo', x, y, z, 0.84, 1, 0.84, 0, 0, this.c.setRGB(0.75 * strength * flicker, 0.27 * strength * flicker, 0.04 * strength));
   }
 
   splinters(x: number, y: number, z: number, n = 8, iron = false, force = 1) {

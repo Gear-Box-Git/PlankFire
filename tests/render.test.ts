@@ -55,6 +55,29 @@ test('the drawn shore holds every cell of its island', () => {
   }
 });
 
+test('grass is not drawn over cells that cannot be built on', () => {
+  let fake = 0;
+  const seeds = [1, 2];
+  for (const seed of seeds) {
+    const { map } = World.create({ seed, players: [{ company: 'ironwrights' }, { company: 'tallow' }] }).state;
+    const down = new THREE.Raycaster();
+    for (const i of map.islands) {
+      const land = islandModel(map, i);
+      land.updateMatrixWorld();
+      map.ground.forEach((g, c) => {
+        const x = c % map.size, z = Math.floor(c / map.size);
+        if (g >= 0 || Math.hypot(x - i.x, z - i.z) > i.r * 1.3 + 1) return;
+        const grassy = [-0.4, 0, 0.4].flatMap(dx => [-0.4, 0, 0.4].map(dz => [dx, dz])).filter(([dx, dz]) => {
+          down.set(new THREE.Vector3(x + dx, 5, z + dz), new THREE.Vector3(0, -1, 0));
+          return (down.intersectObject(land)[0]?.point.y ?? -1) > -0.01;
+        });
+        if (grassy.length >= 8) fake++;
+      });
+    }
+  }
+  expect(fake).toBe(0);
+});
+
 test('effects burn out and leave nothing behind', () => {
   const fx = new Effects();
   const step = () => { fx.begin(); fx.end(0.1); };

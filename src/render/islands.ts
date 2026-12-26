@@ -7,15 +7,32 @@ import { at, Kit, scatter, shade } from './kit';
 export function islandModel(map: GameMap, i: Island): THREE.Group {
   const k = new Kit(), r = scatter(i.id * 131 + Math.round(i.x * 7 + i.z));
   const N = 64, angle = (a: number) => (a / N) * Math.PI * 2;
-  // The drawn shore stands proud of the cells, and holds every one of them. It runs straight between
-  // uneven headlands, so the outline is broken rather than round.
+  // The drawn shore stands proud of the cells. It runs straight between uneven headlands, so the outline
+  // is broken rather than round, but it holds every cell of the island and stops short of the rest:
+  // grass has to mean ground that can be built on.
   const jut = new Array<number>(N + 1).fill(0);
   for (let a = 0, from = r(0, 0.2); a < N; ) {
     const step = Math.min(N - a, Math.floor(r(2, 6))), to = a + step === N ? jut[0] : r(0, 0.6);
     for (let q = 0; q <= step; q++) jut[a + q] = from + ((to - from) * q) / step;
     a += step; from = to;
   }
-  const reach = Array.from({ length: N }, (_, a) => edge(i, angle(a)) + 0.34 + jut[a] + r(-0.025, 0.025));
+  const cells: { x: number; z: number; far: number; ours: boolean }[] = [];
+  const span = Math.ceil(i.r * 1.3 + 2);
+  for (let z = Math.floor(i.z - span); z <= i.z + span; z++) for (let x = Math.floor(i.x - span); x <= i.x + span; x++) {
+    const inside = x >= 0 && z >= 0 && x < map.size && z < map.size;
+    cells.push({ x: x - i.x, z: z - i.z, far: Math.hypot(x - i.x, z - i.z), ours: inside && map.ground[z * map.size + x] === i.id });
+  }
+  const reach = Array.from({ length: N }, (_, a) => {
+    const t = angle(a), cx = Math.cos(t), cz = Math.sin(t);
+    let least = 0, most = Infinity;
+    for (const c of cells) {
+      const along = c.x * cx + c.z * cz, aside = Math.abs(c.x * cz - c.z * cx);
+      if (along <= 0 || aside > 0.75) continue;
+      if (c.ours) least = Math.max(least, c.far + 0.24 - aside * 0.4);
+      else most = Math.min(most, c.far + 0.02 + aside * 0.7);
+    }
+    return Math.max(least, Math.min(most, edge(i, t) + 0.3 + jut[a] + r(-0.025, 0.025)));
+  });
   const point = (a: number, d: number, y: number) => new THREE.Vector3(Math.cos(angle(a)) * d, y, Math.sin(angle(a)) * d);
   const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, tone: number) => k.add(new THREE.BufferGeometry().setFromPoints([a, b, c]), at(0, 0, 0), tone);
   const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, tone: number) => { tri(a, b, c, tone); tri(b, d, c, tone); };

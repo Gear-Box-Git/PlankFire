@@ -139,7 +139,7 @@ export class BattleView {
   }
 
   private shadowSpan = 0;
-  /** Shadows are only worked out for what is on screen, so that they stay sharp close up. */
+  /** Close up, shadows are only worked out for what is on screen, which keeps them sharp. */
   private aimShadows(tx: number, tz: number) {
     const cam = this.camera, c = this.sun.shadow.camera, n = this.w.size, mid = (n - 1) / 2;
     const wide = (cam.right - cam.left) / 2 / this.zoom, deep = (cam.top - cam.bottom) / 2 / this.zoom / Math.sin(PITCH);
@@ -278,7 +278,7 @@ export class BattleView {
     const s = this.w.state, now = s.tick + part;
     this.clock += dt;
     this.fx.begin();
-    this.drawTiles(now);
+    this.drawTiles(now, dt);
     this.drawBuilds(now, dt);
     this.drawWalkers(part, dt);
     this.drawShots(now);
@@ -315,7 +315,7 @@ export class BattleView {
     return obj;
   }
 
-  private drawTiles(now: number) {
+  private drawTiles(now: number, dt: number) {
     const s = this.w.state;
     for (const [cell, shown] of this.tiles) if (!s.tiles[cell]) { this.scene.remove(shown.obj); this.tiles.delete(cell); }
     for (let cell = 0; cell < s.tiles.length; cell++) {
@@ -356,8 +356,8 @@ export class BattleView {
         const grown = Math.min(1, 0.45 + t.fire / secs(2.5));
         const x = this.w.x(cell), z = this.w.z(cell);
         this.fx.flames(x, DECK_Y, z, cell, grown * (t.iron ? 0.7 : 1));
-        this.fx.glow(x, DECK_Y + 0.03, z, 0.7 * grown);
-        if (Math.random() < 0.12) this.fx.smoke(x, 0.9, z, 1.5, 0.75 * (1 - t.fire / secs(FIRE.burn)) + 0.2);
+        this.fx.glow(x, DECK_Y + 0.03, z, 0.3 * grown * (1 - 0.8 * Math.min(1, t.fire / secs(FIRE.burn))));
+        if (Math.random() < 7 * dt) this.fx.smoke(x, 0.9, z, 1.5, 0.75 * (1 - t.fire / secs(FIRE.burn)) + 0.2);
       }
     }
   }
@@ -390,7 +390,7 @@ export class BattleView {
         turret.position.set(-Math.cos(a) * back, b.type === 'firepot' ? -back * 0.5 : 0, Math.sin(a) * back);
       } else turret.position.set(0, 0, 0);
       if (b.type === 'pump') turret.rotation.z = b.reload > 0 ? Math.sin(this.clock * 14) * 0.12 : 0;
-      if (b.hp < rule.hp * 0.45 && Math.random() < 0.05) this.fx.smoke(this.w.x(b.cell), y + 0.6, this.w.z(b.cell), 0.8, 0.6);
+      if (b.hp < rule.hp * 0.45 && Math.random() < 3 * dt) this.fx.smoke(this.w.x(b.cell), y + 0.6, this.w.z(b.cell), 0.8, 0.6);
       const crew = obj.getObjectByName('crew');
       if (crew) crew.position.y = Math.abs(Math.sin(this.clock * (b.ammo > 0 ? 3 : 1) + b.id)) * (b.ammo > 0 ? 0.04 : 0.01);
     }
@@ -475,7 +475,7 @@ export class BattleView {
       const { hall, alive } = s.players[p];
       const burn = (o: THREE.Object3D, y: number, strength: number, seed: number) => {
         this.fx.flames(o.position.x, y, o.position.z, seed, strength);
-        if (Math.random() < 0.09) this.fx.smoke(o.position.x, y + 1, o.position.z, 1.7, 0.6);
+        if (Math.random() < 5.5 * dt) this.fx.smoke(o.position.x, y + 1, o.position.z, 1.7, 0.6);
       };
       if (hall < 80) burn(h.cottages[1], 0.7, 0.9, 1 + p);
       if (hall < 50) burn(h.cottages[0], 0.7, 1, 3 + p);
@@ -493,7 +493,7 @@ export class BattleView {
       for (const dx of [-1.1, -0.4, 0.3, 1]) {
         const { x, z } = h.ruin.position;
         this.fx.flames(x + dx, 0.4, z, dx * 10, 1.7);
-        if (Math.random() < 0.08) this.fx.smoke(x + dx, 1.6, z, 2.6, 0.7);
+        if (Math.random() < 5 * dt) this.fx.smoke(x + dx, 1.6, z, 2.6, 0.7);
       }
       // The townsfolk flip their roofs over and sail off, away from the middle of the map.
       const mid = (this.w.size - 1) / 2, ox = Math.sign(h.whole.position.x - mid) || 1, oz = Math.sign(h.whole.position.z - mid) || 1;
