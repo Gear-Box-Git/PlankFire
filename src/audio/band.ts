@@ -41,7 +41,7 @@ export function arrange(t: Tune, bar: number, pass: number, heat: number): Note[
   const score = p[t.form[vamp ? 0 : part]], ch = score.chords[at], last = at === score.melody.length - 1;
   const swing = (n: number) => (jig || slow || n % 2 === 0 ? n : n + 0.07);
   // A few players alone play up, so that the quiet is quiet and not missing.
-  const lift = slow ? 1.7 : 1 + 1.2 * (1 - heat) ** 2;
+  const lift = slow ? 1.7 : t.lead === 'cittern' ? 1.9 : (1 + 1.2 * (1 - heat) ** 6) * (0.8 + 0.4 * heat);
   const put = (who: Player, midi: number, when: number, len: number, gain: number, pan = 0) => out.push({ who, midi, at: when, len, gain: gain * lift, pan });
   const hit = (who: Player, pattern: Pattern, gain: number, pan = 0) => pattern.forEach((g, i) => { if (g) put(who, 0, swing(i), 1, g * gain, pan); });
 

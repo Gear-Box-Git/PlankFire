@@ -67,12 +67,14 @@ describe('tunes', () => {
 describe('the band', () => {
   it('grows as more guns join in, and no part ever drops out for it', () => {
     for (const id of ['ironwrights', 'tallow', 'kitehands', 'crossing', 'drywind'] as TuneId[]) {
-      let before = 0, count = 0;
+      let before = 0, count = 0, loud = 0;
       for (const heat of [0.05, 0.2, 0.4, 0.6, 0.75, 1]) {
         const notes = Array.from({ length: length(TUNES[id]) }, (_, b) => arrange(TUNES[id], b, 1, heat)).flat(), players = new Set(notes.map(n => n.who)).size;
         expect(players, `${id} at ${heat}`).toBeGreaterThanOrEqual(before);
         expect(notes.length, `${id} at ${heat}`).toBeGreaterThan(count);
-        before = players; count = notes.length;
+        const power = notes.reduce((n, q) => n + q.gain ** 2 * Math.min(q.len, 4), 0);
+        expect(power, `${id} at ${heat}`).toBeGreaterThan(loud);
+        before = players; count = notes.length; loud = power;
       }
       expect(arrange(TUNES[id], 0, 0, JOINS.fiddle - 0.01).some(n => n.who === 'fiddle')).toBe(false);
     }
