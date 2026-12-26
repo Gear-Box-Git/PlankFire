@@ -4,7 +4,7 @@ import { COMPANIES, type CompanyId } from '../sim/rules';
 import { World } from '../sim/world';
 import type { Link } from './link';
 import { Match, type MatchEvents } from './match';
-import { cleanCompany, cleanName, RULES, type Msg, type Room, type RoomSeat } from './messages';
+import { cleanCompany, cleanName, plain, RULES, soundSeats, soundState, type Msg, type Room, type RoomSeat } from './messages';
 
 export interface SessionEvents extends MatchEvents {
   /** The lobby looks different now. */
@@ -24,6 +24,8 @@ export class Session {
   private host: string;
   private beat: ReturnType<typeof setInterval>;
   private closed = false;
+  private back = new Set<string>(); // who has come back from the last battle
+  private later: { msg: Msg; from: string } | null = null; // a lobby that opened while we were at the end screen
 
   constructor(readonly link: Link, readonly code: string, private self: { name: string; company: CompanyId }, creating: boolean, private on: SessionEvents, private now: () => number = () => performance.now()) {
     this.host = creating ? link.me : '';
@@ -33,7 +35,7 @@ export class Session {
     }
     link.on.join = p => this.joined(p);
     link.on.leave = p => this.left(p);
-    link.on.message = (m, p) => this.receive(m, p);
+    link.on.message = (m, p) => { try { this.receive(m, p); } catch (e) { console.warn('A message made no sense', e); } };
     link.on.blocked = () => { if (!this.room) { this.trouble = 'blocked'; this.on.changed(); } };
     for (const p of link.peers()) this.joined(p);
     this.beat = setInterval(() => this.match?.tend(), 1000);
@@ -66,6 +68,7 @@ export class Session {
     // Two people who switch to 2 against 2 most likely want to face the computer, or each other: start them opposite.
     const order = kind === 'pairs' ? [0, 2, 1, 3] : [0, 1, 2, 3];
     people.forEach((p, i) => { const s = this.room!.seats[order[i]]; Object.assign(s, { peer: p.peer, name: p.name, company: p.company }); });
+    this.strays();
     this.share();
   }
 
@@ -87,9 +90,20 @@ export class Session {
     else this.send({ t: 'sit', seat }, this.host);
   }
 
+  /** Take the seat of somebody who does not come back from the end screen. They get another when they do. */
+  unseat(seat: number) {
+    const s = this.room?.seats[seat];
+    if (!this.hosting || this.match || !s?.away) return;
+    Object.assign(s, { peer: '', name: '' });
+    this.share();
+  }
+
+  /** Is everybody in the room looking at it? */
+  get gathered() { return !this.room?.seats.some(s => s.away); }
+
   private dress(peer: string, company: CompanyId) {
     const s = this.room?.seats.find(s => s.peer === peer);
-    if (!s || this.match || this.taken(s, company)) return;
+    if (!s || this.match) return;
     s.company = company;
     this.share();
   }
@@ -102,20 +116,12 @@ export class Session {
     this.share();
   }
 
-  /** Colours tell the sides apart, so a rival's company is not to be had. */
-  taken = (seat: RoomSeat, company: CompanyId) => this.room!.seats.some(o => o.peer && o !== seat && o.team !== seat.team && o.company === company);
-
-  /** Sort out the companies after people have moved, and tell everyone. */
+  /** Give the computer's seats the companies that are rarest in the room, and tell everyone. */
   private share() {
-    const room = this.room!, all = Object.keys(COMPANIES) as CompanyId[];
-    const rivals = (s: RoomSeat, c: CompanyId, among: RoomSeat[]) => among.filter(o => o !== s && o.team !== s.team && o.company === c).length;
-    const done: RoomSeat[] = [];
-    // People first, in order, so that whoever was here before keeps their colours. Then the computer's seats.
-    for (const s of [...room.seats.filter(s => s.peer), ...room.seats.filter(s => !s.peer)]) {
-      const first = s.peer ? s.company : all[(all.indexOf(done.findLast(d => d.team === s.team)?.company ?? 'kitehands') + 1) % all.length];
-      s.company = [first, ...all].reduce((a, b) => (rivals(s, b, done) < rivals(s, a, done) ? b : a));
-      done.push(s);
-    }
+    const room = this.room!, all = Object.keys(COMPANIES) as CompanyId[], done = room.seats.filter(s => s.peer).map(s => s.company);
+    const count = (c: CompanyId) => done.filter(d => d === c).length;
+    for (const s of room.seats) if (!s.peer) done.push(s.company = all.reduce((a, b) => (count(b) < count(a) ? b : a)));
+    for (const s of room.seats) s.away = !!s.peer && s.peer !== this.link.me && !this.back.has(s.peer);
     for (const s of room.seats) if (s.peer && s.peer !== this.link.me) this.send({ t: 'room', room }, s.peer);
     this.on.changed();
   }
@@ -123,7 +129,7 @@ export class Session {
   /** Begin. Seats without a person are played by the computer. */
   begin(seed: number) {
     const room = this.room;
-    if (!this.hosting || !room || this.match) return;
+    if (!this.hosting || !room || this.match || !this.gathered) return;
     const seats = room.seats.map((s): BattlePlan['seats'][number] =>
       ({ company: s.company, team: s.team, ...(s.peer ? { name: s.name } : { level: room.level }) }));
     // Making a map uses sines, which can differ between machines, so everyone gets the finished one.
@@ -145,6 +151,8 @@ export class Session {
       lost: () => this.on.lost(),
     };
     this.host = host;
+    this.back.clear();
+    this.later = null;
     this.match = new Match(this.link, plan, msg.seats, msg.term, host, say, this.now, msg.state ?? null);
     this.on.start(plan, this.match);
   }
@@ -160,12 +168,16 @@ export class Session {
     this.names.forEach((_, p) => { if (!here.has(p)) this.names.delete(p); });
     // Whoever ran the battle runs the lobby. If they are gone, the first in the list does. If others are still
     // fighting, one of them will open the lobby when they are done.
+    for (const p of this.link.peers()) this.send({ t: 'back' }, p);
     const heads = m.seats.map(s => s.peer).filter(p => p && here.has(p));
     if (!over && here.size > 1) { this.host = ''; this.trouble = null; }
     else if (m.hosting) this.lead();
     else if (heads.includes(m.leader)) this.host = m.leader;
     else if (heads[0] === this.link.me || !heads.length) this.lead();
     else this.host = heads[0];
+    const { later } = this;
+    this.later = null;
+    if (later && here.has(later.from)) this.receive(later.msg, later.from);
     this.on.changed();
   }
 
@@ -179,8 +191,13 @@ export class Session {
       if (free) Object.assign(free, { peer: this.link.me, name: this.self.name, company: this.self.company });
     }
     this.room = { ...was, seats };
-    this.names.forEach((_, p) => { if (here.has(p) && !this.room!.seats.some(s => s.peer === p)) this.admit(p); });
+    this.strays();
     this.share();
+  }
+
+  /** Seat whoever is here without a seat, if there is room now. */
+  private strays() {
+    for (const p of this.link.peers()) if (this.names.has(p) && !this.room!.seats.some(s => s.peer === p)) this.admit(p);
   }
 
   /** Others are still fighting, or have not come back to the lobby yet. */
@@ -189,17 +206,19 @@ export class Session {
   // ---- people coming and going ----
 
   private joined(peer: string) {
-    this.send({ t: 'hi', name: this.self.name, company: this.self.company, rules: RULES }, peer);
+    this.send({ t: 'hi', name: this.self.name, company: this.self.company, rules: RULES, at: this.match && !this.match.over && !this.match.left ? 'battle' : this.match || this.idle ? 'rest' : 'door' }, peer);
   }
 
   private left(peer: string, forGood = false) {
     this.match?.gone(peer, forGood);
+    this.back.delete(peer);
     if (forGood) this.names.delete(peer);
     if (this.match) return;
     if (this.hosting) {
       const s = this.room!.seats.find(s => s.peer === peer);
       if (!s) return;
       Object.assign(s, { peer: '', name: '' });
+      this.strays();
       this.share();
     } else if (this.idle) {
       if (![...this.link.peers()].some(p => p < this.link.me && p !== peer)) this.lead();
@@ -248,6 +267,9 @@ export class Session {
           return;
         }
         this.names.set(from, { name: cleanName(msg.name), company: cleanCompany(msg.company) });
+        if (msg.at !== 'rest') this.back.add(from);
+        if (this.match?.hosting && msg.at === 'rest') return; // they have had their battle
+        if (this.match?.hosting && msg.at === 'door') { this.admit(from); return; } // even if they were in it before
         // Somebody already in this match came back on a new line: their game is still running and asks for what it missed.
         if (!this.match?.seats.some(s => s.peer === from)) {
           if (this.match?.hosting && this.match.knew(from)) this.match.announce(from);
@@ -261,9 +283,13 @@ export class Session {
         this.on.changed();
         return;
       case 'room':
-        if (!fits(msg.room) || this.match) return;
+        if (!fits(msg.room)) return;
+        if (this.match) { if (this.match.over || this.match.left) this.later = { msg, from }; return; }
         // Two people opened the lobby after a battle: the lower address keeps it.
-        if (this.hosting) { if (from < this.link.me && this.names.has(from)) this.host = ''; else return; }
+        if (this.hosting) {
+          if (from > this.link.me) { this.back.add(from); this.send({ t: 'room', room: this.room! }, from); this.strays(); return; }
+          this.host = '';
+        }
         if (this.host && this.host !== from && this.link.peers().includes(this.host)) return;
         if (!msg.room.seats.some(s => s.peer === this.link.me)) { this.host = from; this.joined(from); return; }
         this.host = from;
@@ -278,10 +304,14 @@ export class Session {
         if (this.hosting && Number.isInteger(msg.seat)) this.move(from, msg.seat);
         return;
       case 'go':
-        if (this.match || this.hosting || (this.host && this.host !== from) || !msg.plan?.seats || !Array.isArray(msg.seats)) return;
+        if (this.match || this.hosting || (this.host && this.host !== from) || !soundPlan(msg.plan) || !soundSeats(msg.seats, msg.plan.seats.length) || (msg.state && !soundState(msg.state, msg.plan.seats.length))) return;
         this.room ??= { kind: msg.plan.seats.length === 2 ? 'duel' : new Set(msg.plan.seats.map(s => s.team)).size === 2 ? 'pairs' : 'four', level: 'steady', style: 'any', seats: msg.plan.seats.map((s, i) => ({ ...msg.seats[i], company: s.company, team: s.team ?? i })) };
         this.trouble = null;
         this.enter(msg, from);
+        return;
+      case 'back':
+        this.back.add(from);
+        if (this.hosting && !this.match) { this.strays(); this.share(); }
         return;
       case 'bye':
         this.left(from, true);
@@ -299,9 +329,21 @@ export class Session {
   private send(msg: Msg, to?: string) { if (to !== '' && !(this.closed && msg.t !== 'bye')) this.link.send(msg, to); }
 }
 
+/** The same for a battle. Names in it are cleaned, and escaped where they are shown. */
+function soundPlan(p: BattlePlan): boolean {
+  if (!p || !Number.isSafeInteger(p.seed) || !Array.isArray(p.seats) || ![2, 4].includes(p.seats.length)) return false;
+  for (const s of p.seats) {
+    if (!s || !Object.hasOwn(COMPANIES, s.company) || !Number.isInteger(s.team)) return false;
+    if (s.name !== undefined) s.name = cleanName(s.name);
+  }
+  const m = p.map;
+  return !m || (Number.isInteger(m.size) && m.size > 0 && m.size <= 100 && m.ground?.length === m.size ** 2 && m.halls?.length === p.seats.length && plain(m));
+}
+
 /** Is this a lobby we can show? It comes from another machine. */
 function fits(r: Room): boolean {
-  return !!r && Object.hasOwn(LINEUPS, r.kind) && Array.isArray(r.seats) && r.seats.length === LINEUPS[r.kind].teams.length;
+  if (!r || typeof r.kind !== 'string' || !Object.hasOwn(LINEUPS, r.kind) || !soundSeats(r.seats, LINEUPS[r.kind].teams.length)) return false;
+  return r.seats.every((s, i) => Object.hasOwn(COMPANIES, s.company) && s.team === LINEUPS[r.kind].teams[i]);
 }
 
 /** Letters and digits that cannot be mistaken for one another when read aloud or copied by hand. */

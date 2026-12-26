@@ -1,13 +1,16 @@
 import { Captain, type Level } from '../ai/captain';
+import { missionById } from '../campaign/missions';
+import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
-import type { Command, Dir, GameMap } from '../sim/state';
+import { BUILDS, ECONOMY, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
+import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, el, GIFT, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { actionFor, kbd, type Action } from './keys';
 import { Coach } from './coach';
+import { Guide } from './guide';
 import type { Feed } from './feed';
 import type { SavedBattle } from './saves';
 import { settings } from './settings';
@@ -21,6 +24,12 @@ export interface Seat {
   level?: Level;
   /** What to call them on screen. */
   name?: string;
+  /** Timber and hall strength at the start, where they are not the usual. */
+  timber?: number;
+  hall?: number;
+  limits?: Limits;
+  /** The computer sits still for this many seconds. */
+  wake?: number;
 }
 
 /** Plain data: it is stored with a saved battle. `mode` names the menu entry the battle belongs to. */
@@ -33,6 +42,10 @@ export interface BattlePlan {
   me?: number;
   /** A finished map. Left out, one is scattered from the seed to suit the number of seats. */
   map?: GameMap;
+  /** Rules that differ from the usual. */
+  twist?: Twist;
+  /** The mission whose script runs beside this battle, and how hard it was asked to be. */
+  mission?: { id: string; level: Level };
   /** The kind of map to scatter, if there is no `map`. Any kind if left out. */
   style?: MapStyle;
   coach?: boolean;
@@ -74,6 +87,9 @@ export class Battle {
   private onPage = false;
   private held = new Map<string, Action>();
   private coach: Coach | null;
+  /** The mission being played, if this is one. Its `memory` belongs with a saved battle. */
+  readonly story: Story | null;
+  private guide: Guide | null;
   readonly sides: Side[];
   private warned = new Map<string, number>();
   private why = ''; // what to say if the last order is refused
@@ -87,23 +103,27 @@ export class Battle {
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
     const given = saved?.state ?? feed?.adopt();
-    this.world = given ? new World(given) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style });
+    this.world = given ? new World(given) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style, twist: plan.twist });
+    this.story = plan.mission ? new Story(missionById(plan.mission.id), this.world, this.me, plan.mission.level, saved?.story) : null;
     view.setWorld(this.world);
     let mind = 0;
     // With a feed, the computer's orders come through it too.
     this.captains = feed ? [] : plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
+    if (!saved) for (const c of this.captains) c.memory.wake += secs(plan.seats[c.player].wake ?? 0);
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
     this.hud = new Hud(this.world, this.sides, plan.seats.map(s => !!s.name), {
       give: to => { this.order({ do: 'give', to, amount: GIFT }, `You need ${GIFT} timber to give`); },
       visit: p => this.visit(p),
-      pick: t => { this.choose(t); sound.click(); },
+      pick: t => { this.choose(t); sound.pick(); },
       discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
+    this.guide = this.story && new Guide(this.story, this.hud.root);
     this.coach = plan.coach && !plan.watch && !settings.taught ? new Coach(this.hud.coach) : null;
     if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
     else { this.visit(this.me); view.zoom = 1; }
+    sound.open(this.world, cell => view.project(cell), this.me, { behind: plan.watch });
     if (saved) { view.look.set(...saved.look); view.zoom = saved.zoom; this.speed = saved.speed; }
     this.halt.hidden = true;
     this.hud.root.append(this.halt);
@@ -114,7 +134,7 @@ export class Battle {
   /** This battle as plain data, to go on with later. */
   save(): SavedBattle {
     return structuredClone({
-      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory),
+      id: this.id, plan: this.plan, state: this.world.state, minds: this.captains.map(c => c.memory), story: this.story?.memory,
       look: [this.view.look.x, this.view.look.y] as [number, number], zoom: this.view.zoom, speed: this.speed,
     });
   }
@@ -200,7 +220,7 @@ export class Battle {
       const ways = [...new Set(this.choices.map(f => f.variant))];
       this.ways.set(piece, ways[(ways.indexOf(this.fit.variant) + by + ways.length) % ways.length]);
     }
-    this.sound.click();
+    this.sound.turn();
   }
 
   private click() {
@@ -223,7 +243,7 @@ export class Battle {
       const why = w.whyNotBuild(this.me, t.type, cell);
       if (why) { this.sound.refuse(); this.hud.say(why); return; }
       this.order({ do: 'build', type: t.type, cell, dir: this.facing(t.type, cell) });
-    } else this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch');
+    } else if (this.order({ do: t.kind, cell }, t.kind === 'axe' ? 'Pick one of your own planks or builds' : 'Only your own planks will take a torch') && t.kind === 'axe') this.sound.chop(this.view.project(cell));
   }
 
   private facing = (type: BuildType, cell: number): Dir => this.dir ?? guessDir(this.world, this.me, type, cell);
@@ -269,7 +289,7 @@ export class Battle {
       const b = BUILDS[t.type], why = !this.hud.hovered && c >= 0 ? w.whyNotBuild(this.me, t.type, c) : null;
       return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ` ${kbd('turn')} turns it.` : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
     }
-    if (t?.kind === 'axe') return '<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get half its timber back as wreckage.';
+    if (t?.kind === 'axe') return `<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get ${(w.state.twist.scrap ?? ECONOMY.scrap) >= 1 ? 'all' : 'half'} its timber back as wreckage.`;
     if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
     const b = c >= 0 ? w.state.builds[c] : null;
     if (b) {
@@ -294,25 +314,32 @@ export class Battle {
   }
 
   /** Watch a hall come down, then show the end screen. */
-  finish(won: boolean, fell: number) {
+  finish(won: boolean, fell: number | null) {
     if (this.over) return;
     this.over = true;
     this.onOver?.(won);
     this.choose(null);
-    const w = this.world, hall = w.state.map.halls[fell].cells[2];
-    this.view.look.set(w.x(hall), w.z(hall));
-    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
+    if (!this.plan.watch) this.sound.end(won);
+    const w = this.world;
+    if (fell !== null) {
+      const hall = w.state.map.halls[fell].cells[2];
+      this.view.look.set(w.x(hall), w.z(hall));
+    }
+    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, fell === null ? 2500 : 5000);
   }
 
   /** Run the match without drawing it: `frame` does this, and online play while the window is hidden. */
   advance(dt: number) {
-    const w = this.world, { feed } = this;
+    const w = this.world;
+    const { feed } = this;
     this.lag = feed ? Math.min(this.lag + feed.pace(dt), 60) : Math.min(this.lag + dt * TICKS * this.speed, 8);
     const fresh = feed?.adopt();
     if (fresh) {
       w.state = fresh;
       w.refresh();
       this.view.setWorld(w);
+      // It ended for us while we were away.
+      if (w.state.players.every(p => !p.alive || w.hostile(p.id, this.me))) this.finish(false, this.me);
     }
     while (this.lag >= 1 && !this.over) {
       const orders = feed ? feed.next(w) : [];
@@ -325,15 +352,15 @@ export class Battle {
       this.view.handle(events);
       for (const e of events) {
         const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
-        const at = cell >= 0 ? this.view.project(cell) : { u: 0.5, v: 0.5 };
-        this.sound.play(e, Math.max(0, 1 - Math.hypot(at.u - 0.5, at.v - 0.5) * 1.1));
+        this.sound.play(e, cell >= 0 ? this.view.project(cell) : null);
+        if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
-        if (e.e === 'cutoff' && e.owner === this.me && alive) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm(); });
+        if (e.e === 'cutoff' && e.owner === this.me && alive) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
         if (e.e === 'cutoff' && w.hostile(e.owner, this.me)) this.once('cut2', 12, () => this.hud.say('Rival guns are cut off', true));
         if (e.e === 'ignite' && e.owner === this.me && alive) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
           this.hud.hit(e.player);
-          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm(); });
+          if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm('hall'); });
         }
         if (e.e === 'hallfell' && w.state.winner < 0) {
           const lost = `${this.sides[e.player].whose} hall has burnt down`;
@@ -346,14 +373,16 @@ export class Battle {
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {
           const fell = events.findLast(f => f.e === 'hallfell');
-          this.finish(e.winner === w.team(this.me), fell?.e === 'hallfell' ? fell.player : this.me);
+          this.finish(e.winner === w.team(this.me), fell?.e === 'hallfell' ? fell.player : null);
         }
       }
       this.coach?.step(w, this.me, events);
+      this.story?.step(events);
     }
   }
 
   frame(dt: number) {
+    this.sound.follow(this.paused, this.speed);
     if (!this.paused) this.advance(dt);
     const k = dt * 16 * settings.scroll / this.view.zoom, on = (a: Action, edge: boolean) => (this.keys.has(a) || edge ? 1 : 0);
     const { x, y } = this.pointer, edge = settings.edge && this.onPage && !this.drag && !this.plan.watch && !this.covered();
@@ -362,6 +391,7 @@ export class Battle {
     this.aim();
     this.canvas.style.cursor = this.drag && this.drag.moved > 5 ? 'grabbing' : this.tool ? 'crosshair' : 'default';
     this.hud.describe(this.paused ? null : this.describe());
+    this.guide?.frame(this.view, !!this.tool);
     const halt = this.over ? null : (this.feed?.waiting ?? null);
     this.halt.hidden = !halt;
     if (halt && this.halt.textContent !== halt) this.halt.textContent = halt;

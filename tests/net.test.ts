@@ -7,8 +7,8 @@ import { agree, only, Person, play, room } from './people';
 describe('the lobby', () => {
   it('seats people, passes choices round, and turns away one too many', () => {
     const { hub, people: [a, b] } = room(['ann', 'bob']);
-    expect(a.s.room!.seats.map(s => [s.name, s.company])).toEqual([['ann', 'tallow'], ['bob', 'ironwrights']]); // both asked for tallow
-    b.s.setCompany('tallow'); // a rival has it
+    expect(a.s.room!.seats.map(s => [s.name, s.company])).toEqual([['ann', 'tallow'], ['bob', 'tallow']]);
+    b.s.setCompany('ironwrights');
     hub.run(100); hub.run(100);
     expect(a.s.room!.seats[1].company).toBe('ironwrights');
     expect(b.s.room).toEqual(a.s.room);
@@ -167,7 +167,109 @@ describe('when somebody goes', () => {
   });
 });
 
+describe('a line that breaks for one of three', () => {
+  it.each([3, 20])('brings them back to the battle the others went on with (%i seconds)', secs => {
+    const { hub, people: [a, b, c] } = room(['ann', 'bob', 'cat'], 'four');
+    a.s.begin(4);
+    play(hub, 10);
+    const cut = (f: 'sever' | 'mend') => { hub[f]('ann', 'bob'); hub[f]('bob', 'cat'); };
+    cut('sever');
+    play(hub, secs);
+    const before = a.world!.state.players[0].stats.laid + c.world!.state.players[2].stats.laid;
+    cut('mend');
+    play(hub, 12);
+    expect([a, b, c].map(p => p.match!.hosting)).toEqual([true, false, false]);
+    expect(b.world!.state.players[0].stats.laid + b.world!.state.players[2].stats.laid).toBeGreaterThanOrEqual(before);
+    for (const p of [a, b, c]) p.prints.clear();
+    play(hub, 10);
+    expect(agree(a, b)).toBeGreaterThan(15);
+    expect(agree(a, c)).toBeGreaterThan(15);
+  });
+
+  it('merges two halves that both have a new host', () => {
+    const { hub, people: [a, b, c] } = room(['ann', 'bob', 'cat'], 'four');
+    a.s.begin(4);
+    play(hub, 5);
+    hub.sever('bob', 'cat');
+    a.s.close();
+    only(p => p !== a);
+    play(hub, 4);
+    expect([b.match!.hosting, c.match!.hosting]).toEqual([true, true]);
+    hub.mend('bob', 'cat');
+    play(hub, 15);
+    expect([b, c].filter(p => p.match!.hosting).length).toBe(1);
+    for (const p of [b, c]) p.prints.clear();
+    play(hub, 8);
+    expect(agree(b, c)).toBeGreaterThan(12);
+  });
+});
+
+describe('coming in while a battle is on', () => {
+  it('takes back somebody who left and typed the code again, at the same address', () => {
+    const { hub, people: [a, b] } = room(['ann', 'bob', 'cat'], 'four');
+    a.s.begin(4);
+    play(hub, 8);
+    b.s.close();
+    only(p => p !== b);
+    play(hub, 2);
+    const again = new Person(hub, 'bob', false);
+    play(hub, 10);
+    expect(again.plan?.me).toBe(1);
+    expect(agree(a, again)).toBeGreaterThan(10);
+  });
+
+  it('keeps a rival’s chair for them, and gives nobody a burnt hall', () => {
+    const { hub, people: [a] } = room(['ann', 'bob']);
+    a.s.begin(4);
+    const eve = new Person(hub, 'eve', false);
+    play(hub, 4);
+    hub.sever('ann', 'bob');
+    play(hub, 5);
+    expect(eve.plan).toBe(null);
+    hub.mend('ann', 'bob');
+    play(hub, 5);
+    expect(a.match!.waiting).toBe(null);
+  });
+
+  it('listens to nobody outside the battle', () => {
+    const { hub, people: [a, b] } = room(['ann', 'bob']);
+    a.s.begin(4);
+    const eve = new Person(hub, 'eve', false);
+    play(hub, 4);
+    const forged = { ...a.world!.state, tick: 0 };
+    for (const msg of [{ t: 'whole', term: 99, state: forged, seats: a.match!.seats }, { t: 'seats', term: 99, seats: [] }, { t: 'whole' }, { t: 'tail', turns: [{ n: 5, orders: [[0, { do: 'discard', slot: 0 }]] }] }, { t: 'turn', turn: null }, { t: 'room', room: { kind: 'x' } }, null, 7])
+      eve.s.link.send(msg as object);
+    b.s.link.send({ t: 'ack', n: -1e9 });
+    b.s.link.send({ t: 'whole', term: 99, state: { ...a.world!.state, players: [{ timber: '<img>' }, {}] }, seats: a.match!.seats });
+    const at = a.world!.state.tick;
+    play(hub, 5);
+    expect(a.world!.state.tick).toBeGreaterThan(at + 80);
+    expect(agree(a, b)).toBeGreaterThan(10);
+  });
+});
+
 describe('after a battle', () => {
+  it('waits for somebody still at the end screen, and lets in whoever was turned away', () => {
+    const { hub, people: [a, b] } = room(['ann', 'bob']);
+    const cat = new Person(hub, 'cat', false);
+    a.s.begin(2);
+    play(hub, 3);
+    expect(cat.s.trouble).toBe('full');
+    a.world!.state.players[1].hall = b.world!.state.players[1].hall = 0;
+    play(hub, 2);
+    a.s.finish();
+    play(hub, 1);
+    expect(a.s.gathered).toBe(false);
+    a.s.setKind('four');
+    play(hub, 1);
+    expect(cat.s.room).toEqual(a.s.room);
+    b.s.finish();
+    play(hub, 1);
+    expect(a.s.gathered).toBe(true);
+    expect(b.s.room).toEqual(a.s.room);
+    expect(a.s.people).toBe(3);
+  });
+
   it('brings both back to the lobby for another', () => {
     const { hub, people: [a, b] } = room(['ann', 'bob']);
     a.s.begin(2);

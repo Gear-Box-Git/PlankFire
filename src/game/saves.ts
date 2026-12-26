@@ -1,4 +1,5 @@
 import type { Level, Memory } from '../ai/captain';
+import type { Memory as StoryMemory } from '../campaign/stage';
 import type { State } from '../sim/state';
 import { World } from '../sim/world';
 import type { BattlePlan } from './battle';
@@ -10,6 +11,8 @@ export interface SavedBattle {
   plan: BattlePlan;
   state: State;
   minds: Memory[];
+  /** What the mission's script remembers, if it is one. */
+  story?: StoryMemory;
   look: [number, number];
   zoom: number;
   speed: number;
@@ -18,7 +21,7 @@ export interface SavedBattle {
 export interface Save { key: string; version: number; name: string; auto: boolean; at: number; battle: SavedBattle }
 
 /** Raise this when an old saved battle would no longer play properly. New fields in `State` are noticed without it. */
-const VERSION = 2;
+const VERSION = 3;
 const PRE = 'plankfire.save.';
 export const LIMITS = { auto: 3, kept: 20 };
 

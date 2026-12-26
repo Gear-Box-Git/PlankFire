@@ -5,7 +5,7 @@ import { TICKS } from '../sim/rules';
 import type { Command, State } from '../sim/state';
 import { fingerprint, type World } from '../sim/world';
 import type { Link } from './link';
-import { cleanOrder, type Msg, type Order, type Sitter, type Turn } from './messages';
+import { cleanOrder, soundSeats, soundState, type Msg, type Order, type Sitter, type Turn } from './messages';
 
 const PER_TURN = 2; // ticks
 const CHECK = 50; // turns between fingerprints: every 5 seconds
@@ -62,6 +62,7 @@ export class Match implements Feed {
   private tails = new Set<string>(); // who has sent theirs
   private heard = new Map<string, number>();
   private pinged = 0;
+  private tended = 0;
   private world: World | null = null;
   private closed = false;
   private quit = false; // we left while it went on
@@ -100,7 +101,8 @@ export class Match implements Feed {
       this.wants.clear();
       if (n > this.newest) {
         if (this.waitingFor()) { this.waitedFrom ||= this.now(); return null; }
-        this.tell({ n, orders: this.collect(w), ...(n % CHECK === 0 ? { sum: fingerprint(w.state) } : {}) });
+        const sum = n % CHECK === 0 ? this.print(w) : undefined; // before the captains look
+        this.tell({ n, orders: this.collect(w), ...(sum ? { sum } : {}) });
       }
     }
     const turn = this.turns.get(n);
@@ -108,12 +110,15 @@ export class Match implements Feed {
     this.stuckSince = 0;
     this.cushion = Math.max(2, this.cushion - 0.002);
     if (!this.hosting) {
-      if (turn.sum && turn.sum !== fingerprint(w.state)) this.ask(-1);
+      if (turn.sum && turn.sum !== this.print(w)) this.ask(-1);
       if (n % 5 === 0) this.send({ t: 'ack', n }, this.host);
     }
     this.turns.delete(n - TAIL);
     return turn.orders;
   }
+
+  /** Looking at the supply lines brings them up to date, and that shows in the state. So everyone looks first. */
+  private print(w: World) { void w.supply; return fingerprint(w.state); }
 
   /** A fresh copy of the whole match to go on from, if one has come. */
   adopt(): State | null {
@@ -191,7 +196,7 @@ export class Match implements Feed {
   }
 
   private nameOfSeat = (i: number) => this.plan.seats[i]?.name || 'your rival';
-  private nameOf = (peer: string) => this.seats.find(s => s.peer === peer)?.name ?? 'the host';
+  private nameOf = (peer: string) => (peer && this.seats.find(s => s.peer === peer)?.name) || 'the host';
 
   /** A person has gone. The computer looks after their side, except in a duel, which is over. */
   private vacate(peer: string, forGood: boolean) {
@@ -213,9 +218,11 @@ export class Match implements Feed {
     } else if (this.world?.state.players[i].alive) this.say.news(`${name} ${forGood ? 'has left' : 'lost the connection'}. The computer takes over`);
     this.seats = this.seats.map((s, k) => (k === i ? { peer: '', name: '' } : s));
     this.announce();
-    this.say.vacated();
+    if (!this.holdUntil) this.say.vacated();
   }
 
+  /** We left while it went on. */
+  get left() { return this.quit; }
   /** Has the war ended for everybody? */
   get over() { return !this.quit && (this.closed || (this.world?.state.winner ?? -1) >= 0); }
   /** The other side of a duel is not coming back. */
@@ -251,7 +258,11 @@ export class Match implements Feed {
     // Only chairs that a person had. Their own if the name fits, or else the first.
     const free = this.seats.flatMap((s, k) => (!s.peer && !this.plan.seats[k].level ? [k] : []));
     if (i < 0 && own) i = free.find(k => k === this.former.get(peer)) ?? -1;
-    if (i < 0 && !own) i = free.find(k => this.plan.seats[k].name === name) ?? free[0] ?? -1;
+    if (i < 0 && !own) {
+      // Nobody is given a hall that has burnt down.
+      const standing = free.filter(k => this.world!.state.players[k].alive);
+      i = standing.find(k => k === this.former.get(peer)) ?? standing.find(k => this.plan.seats[k].name === name) ?? standing[0] ?? -1;
+    }
     if (i < 0) return false;
     const back = !this.seats[i].peer;
     name ||= this.plan.seats[i].name!;
@@ -293,6 +304,9 @@ export class Match implements Feed {
   tend() {
     if (this.closed) return;
     const now = this.now();
+    // We were frozen ourselves, so the silence was ours.
+    if (now - this.tended > 5000) for (const p of this.heard.keys()) this.heard.set(p, now);
+    this.tended = now;
     if (now - this.pinged > 2000) {
       this.pinged = now;
       for (const s of this.seats) if (s.peer && s.peer !== this.link.me) this.send({ t: 'ping', at: now }, s.peer);
@@ -324,6 +338,7 @@ export class Match implements Feed {
       return;
     }
     this.hosting = true;
+    this.host = this.link.me;
     this.term++;
     for (const s of this.seats) if (s.peer && s.peer !== peer && s.peer !== this.link.me && here.has(s.peer)) this.reached.set(s.peer, this.at);
     const absent = this.seats.filter(s => s.peer && s.peer !== this.link.me && !this.reached.has(s.peer)).map(s => s.peer);
@@ -363,6 +378,15 @@ export class Match implements Feed {
     this.seats = seats;
   }
 
+  /**
+   * Two of us are hosts, because a broken line split the battle in two. The half with more people in it goes on, and
+   * the other joins it. Returns whether ours does.
+   */
+  private outranks(from: string, seats: Sitter[]): boolean {
+    const count = (all: Sitter[]) => all.filter(s => s.peer).length, ours = count(this.seats), theirs = count(seats);
+    return ours !== theirs ? ours > theirs : this.host < from;
+  }
+
   /** Whoever leads the latest term is the host. */
   private follow(from: string, term: number): boolean {
     if (term < this.term || (term === this.term && this.host && this.host !== from)) return false;
@@ -376,6 +400,8 @@ export class Match implements Feed {
       this.holdUntil = 0;
       this.reached.clear();
       this.captains.clear();
+      this.mine = [];
+      this.inbox = [];
       this.heard.set(from, this.now());
       this.askedAt = 0;
       if (wasHosting) this.ask(-1);
@@ -387,30 +413,44 @@ export class Match implements Feed {
     if (this.closed) return;
     this.heard.set(from, this.now());
     const seat = this.seats.findIndex(s => s.peer === from);
+    // Only people of this battle have a say in it. Others in the room may knock, no more.
+    if (seat < 0 && !this.former.has(from) && msg.t !== 'need' && msg.t !== 'ping') return;
+    if ((msg.t === 'turn' || msg.t === 'seats' || msg.t === 'whole' || msg.t === 'lead') && !Number.isSafeInteger(msg.term)) return;
     switch (msg.t) {
       case 'turn':
         if (this.follow(from, msg.term)) this.keep(msg.turn);
         break;
       case 'seats': {
-        if (!this.follow(from, msg.term) || !Array.isArray(msg.seats) || msg.seats.length !== this.plan.seats.length) break;
+        if (!soundSeats(msg.seats, this.plan.seats.length)) break;
+        if (this.hosting) {
+          if (this.outranks(from, msg.seats)) {
+            this.term = Math.max(this.term, msg.term) + 1;
+            this.announce();
+            this.announce(from);
+            break;
+          }
+          if (msg.term <= this.term) { this.announce(from); break; } // they will see that theirs goes on, and say so
+        } else if (this.host && this.host !== from && this.now() - (this.heard.get(this.host) ?? 0) < 3000 && this.outranks(from, msg.seats)) break;
+        if (!this.follow(from, msg.term)) break;
         this.reseat(msg.seats);
         break;
       }
       case 'whole':
-        if (!this.follow(from, msg.term)) break;
+        if (!soundState(msg.state, this.plan.seats.length) || !soundSeats(msg.seats, this.plan.seats.length) || !this.follow(from, msg.term)) break;
         this.whole = msg.state;
         this.reseat(msg.seats);
         this.at = Math.ceil(msg.state.tick / PER_TURN);
         this.newest = this.at - 1;
-        while (this.turns.has(this.newest + 1)) this.newest++;
+        // Turns we have from here on may be our own, from when we were the host. The right ones come after this.
+        for (const n of [...this.turns.keys()]) if (n >= this.at) this.turns.delete(n);
         break;
       case 'do': {
         const cmd = cleanOrder(msg.cmd);
-        if (this.hosting && seat >= 0 && cmd && this.inbox.length < 60) this.inbox.push([seat, cmd]);
+        if (this.hosting && seat >= 0 && cmd && this.inbox.filter(o => o[0] === seat).length < 20) this.inbox.push([seat, cmd]);
         break;
       }
       case 'ack':
-        if (this.reached.has(from) && Number.isInteger(msg.n)) this.reached.set(from, msg.n);
+        if (Number.isInteger(msg.n) && msg.n >= (this.reached.get(from) ?? Infinity) && msg.n <= this.newest + 1) this.reached.set(from, msg.n);
         break;
       case 'need':
         if (!this.hosting && this.host && this.host !== from) this.send({ t: 'lead', term: this.term, host: this.host }, from);
@@ -429,8 +469,8 @@ export class Match implements Feed {
         this.ask(-1);
         break;
       case 'tail':
-        if (!Array.isArray(msg.turns)) break;
-        for (const t of msg.turns) this.keep(t);
+        if (!Array.isArray(msg.turns) || (this.hosting && !this.gathering)) break;
+        for (const t of msg.turns) if (!this.turns.has(t?.n)) this.keep(t);
         this.tails.add(from); // it may come before we know that the host is gone
         this.ready();
         break;

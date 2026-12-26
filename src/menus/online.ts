@@ -1,5 +1,6 @@
 import type { Battle } from '../game/battle';
 import { LINEUPS, type Lineup } from '../game/lineup';
+import { liveries, panelColor } from '../game/livery';
 import { saveSettings, settings } from '../game/settings';
 import type { Match } from '../net/match';
 import { cleanName, type Room } from '../net/messages';
@@ -88,8 +89,7 @@ let drawing = false;
 function redraw(m: Menus) {
   if (!drawn) return;
   drawing = true;
-  m.refresh();
-  drawing = false;
+  try { m.refresh(); } finally { drawing = false; }
 }
 
 const TROUBLE: Record<Exclude<Trouble, null>, [string, string]> = {
@@ -129,27 +129,26 @@ const lobby: Screen = (s, m) => {
     s.append(m.pick<MapStyle | 'any'>('Islands', [['any', 'Any'], ...(Object.keys(MAPS.styles) as MapStyle[]).map(k => [k, MAPS.styles[k].name] as const)], () => room.style, v => me.set({ style: v })));
   } else s.append(el('h3', '', LINEUPS[room.kind].name), line(LINEUPS[room.kind].blurb));
 
-  const seats = el('div', 'seats');
+  const seats = el('div', 'seats'), colours = liveries(room.seats);
   // Partners stand under each other.
   const order = room.kind === 'pairs' ? [0, 2, 1, 3] : room.seats.map((_, i) => i);
   for (const i of order) {
-    const q = room.seats[i], b = m.button('', () => me.sit(i), `${q.company} ${i === seat ? 'me' : ''} ${q.peer ? '' : 'empty'}`);
-    b.disabled = !!q.peer;
+    const q = room.seats[i], b = m.button('', () => (q.away ? me.unseat(i) : me.sit(i)), `${i === seat ? 'me' : ''} ${q.peer ? '' : 'empty'}`);
+    b.style.background = panelColor(colours[i]);
+    b.disabled = !!q.peer && !(lead && q.away);
     b.textContent = q.peer ? q.name + (i === seat ? ' (you)' : '') : room.kind === 'duel' ? 'Waiting for a rival' : 'Computer';
     const under = el('small');
-    under.textContent = !q.peer && room.kind === 'duel' ? 'Send them the code' : COMPANIES[q.company].name + (!q.peer && room.kind === 'pairs' ? '. Click to sit here' : '');
+    under.textContent = q.away ? `Still at the end of the last battle${lead ? '. Click to go on without them' : ''}` : !q.peer && room.kind === 'duel' ? 'Send them the code' : COMPANIES[q.company].name + (!q.peer && room.kind === 'pairs' ? '. Click to sit here' : '');
     b.append(under);
     seats.append(b);
   }
-  const colours = m.pick<CompanyId>('Your company', (Object.keys(COMPANIES) as CompanyId[]).map(c => [c, COMPANIES[c].name] as const), () => room.seats[seat]?.company ?? company, c => { company = c; me.setCompany(c); }, c => COMPANIES[c].blurb);
-  colours.querySelectorAll('button').forEach((b, i) => { if (room.seats[seat] && me.taken(room.seats[seat], (Object.keys(COMPANIES) as CompanyId[])[i])) { b.disabled = true; b.title = 'A rival has this one'; } });
-  s.append(seats, colours);
+  s.append(seats, m.pick<CompanyId>('Your company', (Object.keys(COMPANIES) as CompanyId[]).map(c => [c, COMPANIES[c].name] as const), () => room.seats[seat]?.company ?? company, c => { company = c; me.setCompany(c); }, c => COMPANIES[c].blurb));
   if (lead) {
     const go = m.button('Start the battle', () => me.begin(newSeed()), 'big');
-    go.disabled = me.people < 2;
+    go.disabled = me.people < 2 || !me.gathered;
     if (!go.disabled) go.dataset.first = '';
     s.append(go);
-    if (go.disabled) s.append(line('The battle can start when somebody has joined.'));
+    if (go.disabled) s.append(line(me.people < 2 ? 'The battle can start when somebody has joined.' : 'The battle can start when everybody is back.'));
   } else s.append(line(`${room.seats.find(q => q.peer === me.leader)?.name ?? 'The host'} starts the battle.`));
   s.append(m.row(m.backButton('Leave')));
 };
