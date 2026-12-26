@@ -8,7 +8,8 @@ import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { Coach } from './coach';
 
-export interface BattlePlan { seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
+/** Plain data: it is stored with a saved battle. `mode` names the menu entry the battle belongs to. */
+export interface BattlePlan { mode?: string; seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
 
 /** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
 export class Battle {
@@ -17,6 +18,8 @@ export class Battle {
   tool: Tool = null;
   paused = false;
   over = false;
+  /** The end screen has been shown. */
+  shown = false;
   speed = 1;
   private captains: Captain[];
   private lag = 0;
@@ -247,7 +250,7 @@ export class Battle {
           const loser = w.state.players.find(p => !p.alive)!;
           const hall = w.state.map.halls[loser.id].cells[2];
           this.view.look.set(w.x(hall), w.z(hall));
-          setTimeout(() => { if (!this.off.signal.aborted) this.onEnd(won); }, 5000);
+          setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
         }
       }
       this.coach?.step(w, this.me, events);
