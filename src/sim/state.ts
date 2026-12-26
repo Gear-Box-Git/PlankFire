@@ -132,5 +132,6 @@ export type SimEvent =
   | { e: 'splat'; cell: number; owner: number }
   | { e: 'cutoff'; cell: number; owner: number }
   | { e: 'hallhit'; player: number; hp: number }
+  | { e: 'hallfell'; player: number }
   | { e: 'dry' }
   | { e: 'over'; winner: number };

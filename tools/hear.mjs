@@ -70,7 +70,7 @@ check('and comes back on leaving', await duck() > 0.95);
 // Let two computers fight it out, without drawing, until the guns are busy; then listen as the player would.
 const fight = (company, rival, minutes, wind = false) => page.evaluate(([company, rival, minutes, wind]) => {
   plankfire.hold(true);
-  plankfire.start({ seed: 1003, company, rival, level: 'fierce', coach: false, watch: true });
+  plankfire.start({ seed: 1003, watch: true, seats: [company, rival].map(company => ({ company, level: 'fierce' })) });
   const b = plankfire.battle, draw = plankfire.view.draw, play = b.sound.play;
   plankfire.view.draw = () => {}; b.sound.play = () => {};
   while (b.world.state.tick < minutes * 1200 && !b.over) b.frame(0.1);

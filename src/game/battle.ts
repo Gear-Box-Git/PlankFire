@@ -2,14 +2,37 @@ import { Captain, type Level } from '../ai/captain';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
 import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId } from '../sim/rules';
-import type { Command, Dir } from '../sim/state';
+import type { Command, Dir, GameMap } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { Coach } from './coach';
+import { escapeHtml, sides, type Side } from './sides';
+
+/** One side of a battle. With a `level` the computer plays it; without one, a person does. */
+export interface Seat {
+  company: CompanyId;
+  /** Seats with the same number share bridges and win together. Left out, everyone is alone. */
+  team?: number;
+  level?: Level;
+  /** What to call them on screen. */
+  name?: string;
+}
 
 /** Plain data: it is stored with a saved battle. `mode` names the menu entry the battle belongs to. */
-export interface BattlePlan { mode?: string; seed: number; company: CompanyId; rival: CompanyId; level: Level; coach: boolean; watch?: boolean }
+export interface BattlePlan {
+  mode?: string;
+  seed: number;
+  /** Everyone in the battle. Seat 0 is player 0 in the World, and so on. */
+  seats: Seat[];
+  /** The seat of the person at this screen; the first one if left out. */
+  me?: number;
+  /** A finished map. Left out, one is scattered from the seed to suit the number of seats. */
+  map?: GameMap;
+  coach?: boolean;
+  /** Nobody at this screen plays. Every seat needs a level. */
+  watch?: boolean;
+}
 
 /** One battle on screen: runs the match, turns input into commands, and keeps the picture and page current. */
 export class Battle {
@@ -33,30 +56,38 @@ export class Battle {
   private drag: { x: number; y: number; moved: number } | null = null;
   private pointer = { x: 0, y: 0, inside: false };
   private coach: Coach | null;
+  readonly sides: Side[];
   private warned = new Map<string, number>();
   private off = new AbortController();
-  readonly me = 0;
+  /** The player at this screen. */
+  readonly me: number;
 
   constructor(private canvas: HTMLCanvasElement, readonly view: BattleView, private sound: Sound, readonly plan: BattlePlan, private onEnd: (won: boolean) => void, onPause: () => void) {
-    this.world = World.create({ seed: plan.seed, players: [{ company: plan.company }, { company: plan.rival }] });
+    this.me = plan.me ?? 0;
+    // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
+    this.world = World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
     view.setWorld(this.world);
-    this.captains = [new Captain(1, plan.level, plan.seed)];
-    if (plan.watch) this.captains.push(new Captain(0, plan.level, plan.seed));
-    this.hud = new Hud({
+    this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed)] : []));
+    this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
+    this.hud = new Hud(this.world, this.sides, {
+      visit: p => this.visit(p),
       pick: t => { this.choose(t); sound.pick(); },
       discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
     this.coach = plan.coach && !plan.watch ? new Coach(this.hud.coach) : null;
-    if (plan.watch) { view.look.set(17, 17); view.zoom = 0.62; }
-    else {
-      const hall = this.world.state.map.halls[this.me].cells[2];
-      view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1);
-      view.zoom = 1;
-    }
+    if (plan.watch) { const mid = (this.world.size - 1) / 2; view.look.set(mid, mid); view.zoom = 0.62; }
+    else { this.visit(this.me); view.zoom = 1; }
     sound.open(this.world, cell => view.project(cell), this.me, { behind: plan.watch });
     this.listen(onPause);
+  }
+
+  /** Look at somebody's hall, a little toward the middle of the map. */
+  visit(player: number) {
+    const w = this.world, hall = w.state.map.halls[player].cells[2], mid = (w.size - 1) / 2;
+    const dx = mid - w.x(hall), dz = mid - w.z(hall), far = Math.hypot(dx, dz) || 1;
+    this.view.look.set(w.x(hall) + (dx / far) * 4, w.z(hall) + (dz / far) * 4);
   }
 
   dispose() { this.off.abort(); this.hud.root.remove(); this.view.setGhost(null, null); }
@@ -92,7 +123,7 @@ export class Battle {
       else if (k === 't') this.choose({ kind: 'torch' });
       else if (k === 'r') this.rotate(e.shiftKey ? -1 : 1);
       else if (k === 'f') this.speed = this.speed === 1 ? 2 : 1;
-      else if (k === 'home' || k === 'h') { const hall = this.world.state.map.halls[this.me].cells[2]; this.view.look.set(this.world.x(hall) + 4, this.world.z(hall) - 1); }
+      else if (k === 'home' || k === 'h') this.visit(this.me);
     });
     on('keyup', e => this.keys.delete(e.key.toLowerCase()));
     on('blur', () => { this.keys.clear(); this.drag = null; });
@@ -132,7 +163,7 @@ export class Battle {
   }
 
   private click() {
-    if (this.paused || this.over || this.plan.watch) return;
+    if (this.paused || this.over || this.plan.watch || !this.world.state.players[this.me].alive) return;
     this.aim();
     const w = this.world, cell = this.hover, t = this.tool;
     if (cell < 0) return;
@@ -201,9 +232,9 @@ export class Battle {
     if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
     const b = c >= 0 ? w.state.builds[c] : null;
     if (b) {
-      const mine = !w.hostile(b.owner, this.me), rule = BUILDS[b.type];
+      const rule = BUILDS[b.type];
       const supply = rule.gun && !b.supplied ? (b.ammo ? `<span class="bad">Cut off: ${b.ammo} shots left</span>` : '<span class="bad">Out of shot</span>') : '';
-      return `<b>${mine ? 'Your' : 'Rival'} ${rule.name}</b>${Math.ceil((b.hp / rule.hp) * 100)}% strength. ${supply || `Beaten by ${rule.beatenBy}.`}`;
+      return `<b>${escapeHtml(this.sides[b.owner].whose)} ${rule.name}</b>${Math.ceil((b.hp / rule.hp) * 100)}% strength. ${supply || `Beaten by ${rule.beatenBy}.`}`;
     }
     const i = c >= 0 ? w.state.map.islands[w.state.map.ground[c]] : undefined;
     if (i?.wreck) return i.wreck.timber > 0 ? `<b>Shipwreck</b>${i.wreck.timber} timber left. Reach it with a bridge and trundlers will strip it.` : '<b>Shipwreck</b>Stripped bare.';
@@ -221,6 +252,17 @@ export class Battle {
     f();
   }
 
+  /** Watch a hall come down, then show the end screen. */
+  private finish(won: boolean, fell: number) {
+    if (this.over) return;
+    this.over = true;
+    this.choose(null);
+    if (!this.plan.watch) this.sound.end(won);
+    const w = this.world, hall = w.state.map.halls[fell].cells[2];
+    this.view.look.set(w.x(hall), w.z(hall));
+    setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
+  }
+
   private advance(dt: number) {
     const w = this.world;
     this.lag = Math.min(this.lag + dt * TICKS * this.speed, 8);
@@ -236,22 +278,22 @@ export class Battle {
         if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
         if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
-        if (e.e === 'cutoff' && e.owner !== this.me) this.once('cut2', 12, () => this.hud.say('You cut off rival guns', true));
+        if (e.e === 'cutoff' && w.hostile(e.owner, this.me)) this.once('cut2', 12, () => this.hud.say('Rival guns are cut off', true));
         if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
-          this.hud.hit(e.player === this.me);
+          this.hud.hit(e.player);
           if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm('hall'); });
+        }
+        if (e.e === 'hallfell' && w.state.winner < 0) {
+          this.hud.say(`${this.sides[e.player].whose} hall has burnt down`, w.hostile(e.player, this.me));
+          if (e.player === this.me) this.choose(null);
+          // With nobody of ours left standing there is nothing to wait for, even if others fight on.
+          if (!this.plan.watch && w.state.players.every(p => !p.alive || w.hostile(p.id, this.me))) this.finish(false, this.me);
         }
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {
-          this.over = true;
-          this.choose(null);
-          const won = e.winner === w.team(this.me);
-          if (!this.plan.watch) this.sound.end(won);
-          const loser = w.state.players.find(p => !p.alive)!;
-          const hall = w.state.map.halls[loser.id].cells[2];
-          this.view.look.set(w.x(hall), w.z(hall));
-          setTimeout(() => { if (this.off.signal.aborted) return; this.shown = true; this.onEnd(won); }, 5000);
+          const fell = events.findLast(f => f.e === 'hallfell');
+          this.finish(e.winner === w.team(this.me), fell?.e === 'hallfell' ? fell.player : this.me);
         }
       }
       this.coach?.step(w, this.me, events);

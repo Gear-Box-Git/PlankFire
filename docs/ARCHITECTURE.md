@@ -35,3 +35,7 @@ Twenty ticks a second. Cells are `z * size + x`. Directions 0 to 3 are +x, +z, -
 - **A screen** is a function that fills an empty sheet. `m.open(screen)` puts it on top, `m.back()` takes it off, and coming back to a screen builds it again. `m.button`, `m.pick`, `m.slider` and `m.row` make its parts; `m.onLeave` tidies up.
 - **A battle** starts with `m.start(plan)`. The plan is plain data and names its mode, so the right `ended` screen appears even if the battle was saved and loaded in between.
 - **A setting** goes in `FRESH` in `src/game/settings.ts` and in `src/menus/options.ts`. `whenSettingsChange` puts it into effect.
+
+## Who is in a battle
+
+`BattlePlan.seats` lists everyone, in the order of the World's players. A seat with a `level` is played by the computer; one without is a person. Seats with the same `team` share bridges and win together. `plan.me` is the seat at this screen, and `plan.map` is a finished map, for missions and for a host that sends its map. Ask `Battle.sides` what to call somebody: it knows who is you, an ally or a rival.

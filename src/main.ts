@@ -38,7 +38,7 @@ function start(plan: BattlePlan) {
 }
 
 /** Two computers fight behind the main menu. */
-const demo = () => start({ seed: newSeed(), company: 'ironwrights', rival: 'tallow', level: 'fierce', coach: false, watch: true });
+const demo = () => start({ seed: newSeed(), watch: true, seats: [{ company: 'ironwrights', level: 'fierce' }, { company: 'tallow', level: 'fierce' }] });
 
 function over(won: boolean) {
   if (battle.plan.watch) { demo(); return; }

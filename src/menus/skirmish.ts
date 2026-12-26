@@ -18,7 +18,8 @@ export const skirmish: Mode = {
       m.pick<Level>('Your rival', [['gentle', 'Gentle'], ['steady', 'Steady'], ['fierce', 'Fierce']], () => choice.level, v => (choice.level = v)),
     );
     const go = m.button('Start the battle', () => m.start({
-      mode: 'skirmish', seed: newSeed(), company: choice.company, rival: choice.company === 'tallow' ? 'ironwrights' : 'tallow', level: choice.level, coach: !settings.taught,
+      mode: 'skirmish', seed: newSeed(), coach: !settings.taught,
+      seats: [{ company: choice.company }, { company: choice.company === 'tallow' ? 'ironwrights' : 'tallow', level: choice.level }],
     }), 'big');
     go.dataset.first = '';
     s.append(go, m.row(m.backButton()));

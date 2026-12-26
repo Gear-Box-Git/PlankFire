@@ -302,6 +302,11 @@ export class Sound {
       case 'lift': this.hit('winch', spot, { rate: e.raised ? 1 : 1.12 }); break;
       case 'splat': this.hit('squeak', spot, { gap: 0.1 }); break;
       case 'cutoff': this.hit('snap', spot, { gap: 0.3 }); break;
+      case 'hallfell': {
+        const at = this.world ? this.spotOf?.(this.world.state.map.halls[e.player].cells[0]) ?? null : null;
+        this.hit('blast', at, { rate: 0.8 }); this.hit('smash', at, { rate: 0.6, gain: 1.3 }); this.hush(0.3, 1.2);
+        break;
+      }
       case 'dry': this.hit('gust', null); if (this.leader.mood !== 'title') this.hit('horn', null, { bus: 'signals' }); break;
     }
   }
