@@ -30,7 +30,7 @@ const list: Screen = (s, m) => {
   const next = nextUp();
   s.append(heading('Campaign'), el('p', '', next
     ? 'You are Pim Underhay, a bridge builder hired by whoever is losing.'
-    : 'You have finished every mission. Any of them can be played again.'));
+    : `${MISSIONS.every(isWon) ? 'You have won every mission.' : 'Every mission is open, and some are still to be won.'} Any of them can be played again.`));
   let i = 0;
   const grid = el('div', 'missions');
   for (const act of ACTS) {
@@ -57,10 +57,14 @@ const briefing = (mission: Mission): Screen => (s, m) => {
   pay.textContent = `In ${mission.hirer ? `the pay of ${COMPANIES[mission.hirer].name}` : "nobody's pay"}. ${mission.twist}`;
   s.append(pay, ...said(mission.brief));
   if (!mission.fixed) s.append(m.pick<Level>('How hard', LEVELS, level, v => { progress.flags.level = v; saveProgress(); }));
-  const go = m.button('Begin', () => m.start(planFor(mission, level())), 'big');
+  const go = m.button('Begin', () => { progress.flags[`tried ${mission.id}`] = true; saveProgress(); m.start(planFor(mission, level())); }, 'big');
   go.dataset.first = '';
-  s.append(m.row(m.backButton(), go));
+  s.append(m.row(m.backButton(), ...(canSkip(mission) ? [skip(m, mission)] : []), go));
 };
+
+/** A way past a mission that has been tried. Some puzzles can be stuck in without ever being lost, so a loss is not needed. */
+const skip = (m: Menus, mission: Mission) => m.button('Skip this mission', () => { progress.flags[`skipped ${mission.id}`] = true; saveProgress(); home(m); });
+const canSkip = (mission: Mission) => !isDone(mission) && !!progress.flags[`tried ${mission.id}`] && mission !== MISSIONS[MISSIONS.length - 1];
 
 function home(m: Menus) { m.home(); m.open(list); }
 
@@ -93,7 +97,7 @@ export const campaign: Mode = {
         s.append(go);
       } else if (!won) {
         again.dataset.first = '';
-        if (after && !isDone(mission)) row.append(m.button('Skip this mission', () => { progress.flags[`skipped ${id}`] = true; saveProgress(); home(m); }));
+        if (after && !isDone(mission)) row.append(skip(m, mission));
       }
       row.prepend(again);
       row.append(m.button('Missions', () => home(m)));

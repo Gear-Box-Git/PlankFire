@@ -65,7 +65,7 @@ export const ACT1: Mission[] = [
     brief: [
       { who: 'grist', text: 'We need forty timber from the two wrecks out there, and we need it today.' },
       { who: 'pim', text: 'What is that smell?' },
-      { who: 'grist', text: 'Pitch. Tam Carrow keeps a Firepot on the rock to the north-east. A burning plank lights the next one every three seconds. Mind your bridges.' },
+      { who: 'grist', text: 'Pitch. Tam Carrow keeps a Firepot on the rock to the right. A burning plank lights the next one every three seconds. Mind your bridges.' },
     ],
     won: [{ who: 'grist', text: 'Forty, and only slightly singed. You will do.' }],
     lost: [{ who: 'pim', text: 'I have never seen a bridge go so quickly.' }],

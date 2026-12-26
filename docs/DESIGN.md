@@ -54,7 +54,7 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 |---|---|---|
 | Shape | Four acts. Pim works for the Ironwrights, then the Tallow Company, then the Kitehands, and is alone at the end. Each act ends with the hirer winning, so Pim moves on. | "Hired by whoever is losing" becomes the plot, and each company is played for long enough to know it. |
 | Tutorial | Missions 1 to 3, one idea each: build and shoot; fire; going round, and supply. Lessons stay up until done, and an arrow shows where. | A stranger learns by doing, in real battles with something to win. |
-| Order | Each mission opens the next. After a loss a mission can be skipped. | Nobody is stuck for good. |
+| Order | Each mission opens the next. A mission that has been tried can be skipped. | Nobody is stuck for good. |
 | Levels | Gentle, Steady or Fierce, chosen before each mission. Puzzles and lessons are the same at every level. | |
 | Fair play | A rival in a mission may start with less timber, or be given it more slowly, never more or faster than usual. | The computer never cheats. |
 | One long bridge | Each span starts from your newest one that still stands, or from any side of a neutral island it touches. | The page asks for a win with one long bridge; islands on the way keep it a battle. |

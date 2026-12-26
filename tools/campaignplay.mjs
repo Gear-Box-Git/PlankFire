@@ -101,6 +101,17 @@ if (what !== 'all') {
     await page.reload();
     await page.waitForFunction(() => window.plankfire);
     await page.getByRole('button', { name: 'Campaign' }).click();
+    const two = page.getByRole('button', { name: /^2\./ }), three = page.getByRole('button', { name: /^3\./ }), pass = page.getByRole('button', { name: 'Skip this mission' });
+    await two.click();
+    check('a mission cannot be skipped untried', await pass.count() === 0);
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await run(1);
+    await page.evaluate(() => plankfire.menus.home());
+    await page.getByRole('button', { name: 'Campaign' }).click();
+    await two.click();
+    await shot('skip');
+    await pass.click();
+    check('but it can be once it has been tried', await three.isEnabled());
     check('and it is still open after starting the game again', await page.getByRole('button', { name: /^2\./ }).isEnabled());
   }
 }
