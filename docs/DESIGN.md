@@ -72,6 +72,18 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 
 Fire spread (3 seconds, 1.5 in the dry wind), costs, ranges, the ten shots and the 12-minute dry wind are as on the page.
 
+## Playing with others
+
+| Question | Decision | Why |
+|---|---|---|
+| How do people connect? | Straight from one game to the other (WebRTC, through the Trystero library, MIT). To find each other, games with the same room code leave sealed notes on public Nostr relays. | Free, with no account and no server for anybody to run or pay for. |
+| What does that cost us? | Some pairs of networks, mostly offices, schools and some phone networks, allow no direct line. The game says so and suggests another network. A paid relay would close that gap. | An honest limit beats a bill. |
+| How do you meet? | A six-letter code. There is no list of strangers' rooms. | Needs no moderation. |
+| Lag | Orders take effect a moment after the click, about the time a message takes to go there and back. The host's own orders are held back as long as a guest's take to arrive. | Hosting must be no advantage. |
+| Pausing and speed | Neither exists online. The menu opens over the battle. | One person must not stop another. |
+| Somebody leaves | A duel is won at once. If only the line broke, it waits 30 seconds. In larger battles the computer takes over until they come back. | Nobody else's evening is spoilt. |
+| Cheating | Every order is checked by every game, but each game knows the whole match. | You play with friends. |
+
 ## The computer
 
 It sees what a person sees, uses the same commands and has the same timber. It never gets extra.

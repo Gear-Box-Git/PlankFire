@@ -21,16 +21,19 @@
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.0",
     "@fontsource/grenze": "^6.0.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "trystero": "^0.27.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-node": "^6.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   }
 }

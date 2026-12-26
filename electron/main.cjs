@@ -15,10 +15,11 @@ else app.whenReady().then(open);
 
 function open() {
   Menu.setApplicationMenu(null);
+  // backgroundThrottling is off because an online battle goes on for the others while this window is out of sight.
   const win = new BrowserWindow({
     width: 1440, height: 810, minWidth: 960, minHeight: 600,
     backgroundColor: '#1b2444', title: 'Plankfire', show: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: !smoke },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   let full = false;
   win.once('ready-to-show', () => { if (!smoke) win.maximize(); win.show(); if (full) win.setFullScreen(true); });
@@ -28,7 +29,7 @@ function open() {
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
-  ipcMain.on('full-screen', (_, on) => { full = on; if (win.isVisible()) win.setFullScreen(on); });
+  ipcMain.on('full-screen', (_, on) => win.setFullScreen(on));
   ipcMain.on('quit', () => app.quit());
   if (smoke) watch(win);
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
