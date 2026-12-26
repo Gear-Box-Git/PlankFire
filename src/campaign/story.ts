@@ -8,9 +8,6 @@ import { freshMemory, Stage, type Memory } from './stage';
 /** Runs a mission's script beside a battle. It draws nothing, so missions can be tested without a screen. */
 export class Story {
   readonly stage: Stage;
-  /** Lines waiting to be spoken, oldest first. */
-  private queue: Line[] = [];
-  private until = 0;
 
   /** Give the saved memory to carry on a mission; without it, the stage is set afresh. */
   constructor(readonly mission: Mission, readonly w: World, me: number, level: Level, memory?: Memory) {
@@ -21,9 +18,9 @@ export class Story {
   get memory(): Memory { return this.stage.memory; }
 
   /** What is being said now, if anything. */
-  get line(): Line | null { return this.queue[0] ?? null; }
+  get line(): Line | null { return this.memory.lines[0] ?? null; }
   /** Stop the present line and go on to the next. */
-  hush() { this.queue.shift(); this.until = 0; }
+  hush() { this.memory.lines.shift(); this.memory.until = 0; }
 
   met = (g: Goal) => this.memory.goals[g.id] !== undefined;
   /** The first goal not yet met. */
@@ -45,7 +42,7 @@ export class Story {
       if (!b.when(s)) continue;
       memory.beats[b.id] = now;
       b.run?.(s);
-      if (b.say && last === undefined) this.queue.push(...b.say);
+      if (b.say && last === undefined) memory.lines.push(...b.say);
     }
     for (const g of m.goals) {
       if (this.met(g)) continue;
@@ -60,8 +57,8 @@ export class Story {
     }
     if (this.line) {
       // Time enough to read it, then on to the next.
-      if (!this.until) this.until = now + TICKS * (2.5 + this.line.text.length / 15);
-      else if (now >= this.until) this.hush();
+      if (!memory.until) memory.until = now + TICKS * (2.5 + this.line.text.length / 15);
+      else if (now >= memory.until) this.hush();
     }
   }
 }

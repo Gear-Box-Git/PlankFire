@@ -68,7 +68,7 @@ function home(m: Menus) { m.home(); m.open(list); }
 export const campaign: Mode = {
   id: 'campaign',
   name: 'Campaign',
-  blurb: 'Eighteen battles, each with a twist. The first three teach the game.',
+  blurb: `${MISSIONS.length} battles, each with a twist. The first three teach the game.`,
   open: list,
   saveName: battle => missionById(battle.plan.mission!.id).name,
   finished(battle, won) {

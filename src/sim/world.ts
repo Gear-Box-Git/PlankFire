@@ -190,9 +190,11 @@ export class World {
   /** Where a player who may only have one bridge can go on from, or null if none of it stands. */
   private tip(player: number): Set<number> | null {
     const { pieces, tiles, map } = this.state;
-    const newest = Object.values(pieces).reduce<Piece | null>((a, p) => (p.owner === player && p.id > (a?.id ?? -1) ? p : a), null);
+    // Only what still joins the hall counts, so a bridge cut in the middle goes on from the cut.
+    const joined = (p: Piece) => p.cells.filter(c => tiles[c]?.piece === p.id && this.supply[this.team(player)][c]);
+    const newest = Object.values(pieces).filter(p => p.owner === player).sort((a, b) => b.id - a.id).find(p => joined(p).length);
     if (!newest) return null;
-    const out = new Set(newest.cells.filter(c => tiles[c]?.piece === newest.id));
+    const out = new Set(joined(newest));
     const islands = new Set<number>();
     for (const c of out) for (let d = 0; d < 4; d++) {
       const n = this.near(c, d);

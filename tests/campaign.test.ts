@@ -70,6 +70,19 @@ describe('rules a mission may change', () => {
   });
 });
 
+describe('a single bridge cut in the middle', () => {
+  it('goes on from the cut', () => {
+    const w = duel({ timber: 50, limits: { chain: true, pieces: { elbow: 0, fork: 0, deck: 0, draw: 0, iron: 0 } } });
+    const to = w.state.map.halls[1].door;
+    for (let k = 0; k < 3; k++) { w.issue(0, toward(w, 0, to)!); for (let i = 0; i < 120; i++) w.step(); }
+    const ours = Object.values(w.state.pieces).filter(p => p.owner === 0);
+    expect(ours.length).toBe(3);
+    w.dropTile(ours[1].cells[1]);
+    w.step();
+    expect(w.canLay(0, 'straight', 0, ours[1].cells[1]) ?? w.canLay(0, 'straight', 1, ours[1].cells[1]) ?? w.canLay(0, 'straight', 2, ours[1].cells[1]) ?? w.canLay(0, 'straight', 3, ours[1].cells[1])).toBeTruthy();
+  });
+});
+
 describe('every mission', () => {
   it('has its own name and is complete', () => {
     expect(new Set(MISSIONS.map(m => m.id)).size).toBe(MISSIONS.length);
@@ -92,6 +105,15 @@ describe('every mission', () => {
       for (let i = 0; i < 200; i++) { w.step(); story.step(w.drain()); }
       expect(w.state.winner).toBe(-1);
       expect(story.memory.goals).toEqual({});
+    }
+  });
+  it.each(MISSIONS.map(m => m.id))('%s: every scripted event finds the place it needs', id => {
+    for (const b of MISSIONS.find(m => m.id === id)!.beats ?? []) {
+      const { story, w, run } = open(id);
+      run(1);
+      expect(() => b.run?.(story.stage), b.id).not.toThrow();
+      w.refresh();
+      for (const o of w.state.builds) expect(!o || o.supplied, `${b.id} plants a gun with no supply`).toBe(true);
     }
   });
   it.each(MISSIONS.map(m => m.id))('%s: goes on the same after being saved and loaded', id => {
@@ -136,6 +158,26 @@ describe('Powder Row', () => {
     });
     run(90);
     expect(w.state.winner).toBe(0);
+  });
+});
+
+describe('Powder Row, when the timber runs out', () => {
+  it('waits for timber on its way home, and is lost once nothing more can happen', () => {
+    const { w, story, run } = open('powder-row');
+    const me = w.state.players[0], land = w.state.map.ground.findIndex((g, c) => g === 0 && !w.whyNotSite(0, 'longtom', c));
+    w.issue(0, { do: 'build', type: 'longtom', cell: land, dir: 2 });
+    me.timber = 1;
+    run(8);
+    w.issue(0, { do: 'axe', cell: land });
+    run(2);
+    expect(w.state.winner).toBe(-1);
+    run(40);
+    expect(me.timber).toBe(4);
+    expect(w.state.winner).toBe(-1);
+    w.issue(0, { do: 'build', type: 'pump', cell: land, dir: 0 });
+    me.timber = 0;
+    run(30);
+    expect(story.memory.lost).toMatch('timber is spent');
   });
 });
 

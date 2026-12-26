@@ -87,13 +87,13 @@ export const ACT1: Mission[] = [
     map: () => isles('Sparks on the Wind', 27, [
       { x: 5, z: 21, r: 3.9, home: HOME }, { x: 17, z: 10, r: 3.3, home: RIVAL }, { x: 15, z: 21, r: 2.3, timber: 40 }, { x: 8, z: 9, r: 2.3, timber: 40 },
     ], 9),
-    seats: () => [{ company: 'ironwrights', timber: 14, limits: { pieces: { draw: 2.5 }, builds: ['pump'] } }, { company: 'tallow', name: 'Firepot rock' }],
+    seats: () => [{ company: 'ironwrights', timber: 14, limits: { pieces: { iron: 0, draw: 2.5 }, builds: ['pump'] } }, { company: 'tallow', name: 'Firepot rock' }],
     rules: { dryAt: NEVER, emberAt: NEVER },
     setup(s) { s.plant(RIVAL, 'palisade', 16, 13, 1); },
     goals: [
       {
         id: 'fire', text: 'Stop the first fire', done: s => s.since('spark') > 2 && s.burning().length === 0,
-        lesson: 'First, bridge your way to either wreck. When a fire starts, take the Axe with {axe} and cut a plank <em>ahead</em> of the flames. Fire cannot cross a gap, and you can close it again with one span. A lifted drawbridge or an iron span stops it too.',
+        lesson: 'First, bridge your way to either wreck. When a fire starts, take the Axe with {axe} and cut a plank <em>ahead</em> of the flames. Fire cannot cross a gap, and you can close it again with one span. A lifted drawbridge stops it too.',
         point: s => (s.since('spark') < 0 ? null : { card: 'Axe', cell: s.burning()[0] }),
       },
       {
@@ -155,11 +155,11 @@ export const ACT1: Mission[] = [
       { id: 'hall', text: 'Burn the rival hall', count: s => `${Math.ceil(s.player(RIVAL).hall)} left`, done: s => !s.player(RIVAL).alive, lesson: 'The way is open. A Long Tom of your own, in line with the hall, makes short work of it.' },
     ],
     beats: [
-      { id: 'seen', when: s => s.happened('hit').some(e => e.type === 'longtom' && e.what === 'tile'), say: [{ who: 'pim', text: 'They have our range. That bridge is in their line; let us build where they cannot turn.' }] },
-      { id: 'cut', when: s => s.happened('cutoff').some(e => e.owner === RIVAL), say: [{ who: 'pim', text: 'Cut off! They have what is in their pockets and no more.' }] },
+      { id: 'seen', when: s => s.happened('fire').some(e => e.shot.type === 'longtom' && e.shot.owner === RIVAL), say: [{ who: 'pim', text: 'They have our range. That bridge is in their line; let us build where they cannot turn.' }] },
+      { id: 'cut', when: s => s.happened('cutoff').some(e => e.owner === RIVAL && s.w.state.builds[e.cell]?.type === 'longtom'), say: [{ who: 'pim', text: 'Cut off! They have what is in their pockets and no more.' }] },
       {
         id: 'wake', when: s => s.memory.goals.toms !== undefined && s.player(RIVAL).alive,
-        run(s) { s.plant(RIVAL, 'swivel', 23, 18); },
+        run(s) { s.plant(RIVAL, 'swivel', 24, 18); },
         say: [{ who: 'grist', text: 'Carrow has rolled out a Swivel to guard the hall. One Swivel. I am almost insulted.' }],
       },
     ],
@@ -225,8 +225,12 @@ export const ACT1: Mission[] = [
         lesson: 'A magazine goes up with one good hit and takes its neighbours with it. Point at their guns to see what each one covers. Palisades stop flat shots from the front, and one of the stores has none.',
       },
     ],
-    fails: [{ why: 'The timber is spent and no gun is left to fire.', when: s => s.my.timber < 2 && s.my.hand.every(h => h.piece) && !s.w.state.builds.some(b => b?.owner === s.me && b.type !== 'palisade') && !s.w.state.shots.length && !s.w.state.tiles.some(t => t && t.owner === RIVAL && t.fire >= 0) }],
-    beats: [{ id: 'bang', when: s => s.happened('blast').length > 0, say: [{ who: 'pim', text: 'There she goes!' }] }],
+    fails: [{ why: 'The timber is spent and no gun is left to fire.', when: s => s.wealth() < 2 && Math.min(s.time, s.since('busy') < 0 ? s.time : s.since('busy')) > 20 }],
+    beats: [
+      // Anything that shows the attempt is not over yet.
+      { id: 'busy', every: 0.05, when: s => s.events.some(e => (e.e === 'fire' && e.shot.owner === s.me) || ((e.e === 'lay' || e.e === 'build') && e.owner === s.me) || e.e === 'blast' || e.e === 'ignite') },
+      { id: 'bang', when: s => s.happened('blast').length > 0, say: [{ who: 'pim', text: 'There she goes!' }] },
+    ],
   },
   {
     id: 'one-long-bridge', name: 'One Long Bridge', hirer: 'ironwrights',

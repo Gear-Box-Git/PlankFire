@@ -63,8 +63,8 @@ export const ACT2: Mission[] = [
       s.memory.n.on = 1;
       s.memory.beats.arrive = 0;
       // The watch has one lookout beside the way.
-      s.bridge(RIVAL, [[36, 31], [36, 24], [33, 24]]);
-      s.plant(RIVAL, 'swivel', 33, 24, 0, 24);
+      s.bridge(RIVAL, [[36, 31], [36, 12], [31, 12]]);
+      s.plant(RIVAL, 'swivel', 31, 12, 0, 24);
     },
     goals: [
       { id: 'boat', text: 'Reach the boat', count: s => `island ${s.memory.n.at + 1} of ${FLIGHT.length}`, done: s => s.memory.n.at === FLIGHT.length - 1, point: s => ({ cell: spot(s, FLIGHT[Math.min(FLIGHT.length - 1, s.memory.n.at + 1)]) }) },
@@ -85,13 +85,12 @@ export const ACT2: Mission[] = [
         },
       },
       { id: 'first', when: s => s.memory.n.at === 1, say: [{ who: 'carrow', text: 'Six timber in the shed! And do not look back. The bridge is already burning.' }] },
-      { id: 'look', when: s => s.memory.n.at === 3, say: [{ who: 'pim', text: 'An iron watch post, below us on the right. Keep away from it, or give it something to think about.' }] },
-      { id: 'last', when: s => s.memory.n.at === 4, say: [{ who: 'carrow', text: 'I can see the boat! It is a small boat. We shall all breathe in.' }] },
+      { id: 'last', when: s => s.memory.n.at === 4, say: [{ who: 'carrow', text: 'I can see the boat! It is a small boat. We shall all breathe in.' }, { who: 'pim', text: 'And an iron lookout beside the way. Pass it on the far side, or give it something to think about.' }] },
     ],
   },
   {
     id: 'poor-mans-war', name: "Poor Man's War", hirer: 'tallow',
-    twist: 'No wrecks for you. Live off the guns you break: they leave their whole price behind.',
+    twist: 'The wrecks are all on her side. Live off the guns you break: they leave their whole price behind.',
     brief: [
       { who: 'carrow', text: 'Ottoline has every wreck for miles. We have what is in the shed.' },
       { who: 'pim', text: 'And whatever she sends us.' },
@@ -114,7 +113,10 @@ export const ACT2: Mission[] = [
         lesson: 'A broken gun leaves its whole price on the plank it stood on, for whoever gets a trundler there first. If the plank falls, the timber falls with it, so shoot guns and spare bridges. Let them come to you.',
       },
     ],
-    beats: [{ id: 'fetch', when: s => s.my.stats.hauled >= 4, say: [{ who: 'carrow', text: 'Is that one of hers? It is one of hers! Bring it in, bring it in!' }] }],
+    beats: [
+      { id: 'broke', when: s => s.happened('destroyed').some(e => e.owner === RIVAL && s.w.state.scrap[e.cell] > 0) },
+      { id: 'fetch', when: s => s.since('broke') > 2 && s.happened('deliver').some(e => e.owner === s.me), say: [{ who: 'carrow', text: 'Is that one of hers? It is one of hers! Bring it in, bring it in!' }] },
+    ],
   },
   {
     id: 'cut-the-line', name: 'Cut the Line', hirer: 'tallow',

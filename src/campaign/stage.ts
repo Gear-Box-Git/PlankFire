@@ -1,6 +1,7 @@
 import { ignite } from '../sim/fire';
 import { BUILDS, SUPPLY, TILE, type BuildType } from '../sim/rules';
 import type { Build, Dir, SimEvent } from '../sim/state';
+import type { Line } from './mission';
 import type { World } from '../sim/world';
 
 /** All that a mission remembers, as plain data. It is saved beside the World's state. */
@@ -11,11 +12,14 @@ export interface Memory {
   goals: Record<string, number>;
   /** Anything a mission counts for itself. */
   n: Record<string, number>;
+  /** Lines waiting to be spoken, oldest first, and the tick at which the first one has been read. */
+  lines: Line[];
+  until: number;
   /** Why it was lost, when that was not the hall burning. */
   lost: string;
 }
 
-export const freshMemory = (): Memory => ({ beats: {}, goals: {}, n: {}, lost: '' });
+export const freshMemory = (): Memory => ({ beats: {}, goals: {}, n: {}, lines: [], until: 0, lost: '' });
 
 type Spot = readonly [x: number, z: number];
 
@@ -40,6 +44,11 @@ export class Stage {
   /** Finished builds of a kind, or every gun. */
   builds(owner: number, type: BuildType | 'gun' | 'any' = 'any'): Build[] {
     return this.w.state.builds.filter((b): b is Build => !!b && b.owner === owner && b.readyAt <= this.w.state.tick && (type === 'any' || (type === 'gun' ? !!BUILDS[b.type].gun : b.type === type)));
+  }
+  /** Timber in hand, on the way home, and lying where our trundlers can walk to it. */
+  wealth() {
+    const { scrap, trundlers } = this.w.state, reach = this.w.supply[this.w.team(this.me)];
+    return this.my.timber + trundlers.reduce((n, t) => n + (t.owner === this.me ? t.load : 0), 0) + scrap.reduce((n, t, c) => n + (reach[c] ? t : 0), 0);
   }
   burning(owner = this.me) { return this.w.state.tiles.flatMap((t, c) => (t && t.fire >= 0 && t.owner === owner ? [c] : [])); }
   happened<K extends SimEvent['e']>(e: K): Extract<SimEvent, { e: K }>[] { return this.events.filter((x): x is Extract<SimEvent, { e: K }> => x.e === e); }
@@ -76,6 +85,7 @@ export class Stage {
   /** A finished gun or work. */
   plant(owner: number, type: BuildType, x: number, z: number, dir: Dir = 0, hp = BUILDS[type].hp) {
     const s = this.w.state, cell = this.cell(x, z);
+    if ((s.map.ground[cell] < 0 && !s.tiles[cell]) || s.map.solid.includes(cell)) throw new Error(`Nothing to stand a ${type} on at ${x}, ${z}`);
     s.builds[cell] = { id: s.nextId++, type, owner, cell, dir, hp, readyAt: s.tick, reload: 0, ammo: SUPPLY.reserve, supplied: true, aim: -1 };
     this.w.markStale();
   }

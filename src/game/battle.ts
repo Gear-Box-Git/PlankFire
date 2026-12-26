@@ -3,7 +3,7 @@ import { missionById } from '../campaign/missions';
 import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { secs, BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId } from '../sim/rules';
+import { BUILDS, ECONOMY, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId } from '../sim/rules';
 import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
@@ -273,7 +273,7 @@ export class Battle {
       const b = BUILDS[t.type], why = !this.hud.hovered && c >= 0 ? w.whyNotBuild(this.me, t.type, c) : null;
       return `<b>${b.name}, ${b.cost} timber</b>${b.blurb} Beaten by ${b.beatenBy}.${t.type === 'longtom' || t.type === 'palisade' ? ` ${kbd('turn')} turns it.` : ''}${why ? `<br><span class="bad">${why}</span>` : ''}`;
     }
-    if (t?.kind === 'axe') return '<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get half its timber back as wreckage.';
+    if (t?.kind === 'axe') return `<b>Axe</b>Cut one of your planks to stop a fire, or pull down a build and get ${(w.state.twist.scrap ?? ECONOMY.scrap) >= 1 ? 'all' : 'half'} its timber back as wreckage.`;
     if (t?.kind === 'torch') return '<b>Torch</b>Set your own bridge alight. The fire will not care whose planks it reaches next.';
     const b = c >= 0 ? w.state.builds[c] : null;
     if (b) {
