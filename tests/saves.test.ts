@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Captain } from '../src/ai/captain';
 import * as store from '../src/game/saves';
-import { FRESH, readSettings } from '../src/game/settings';
+import { actionFor, bind, keyFor } from '../src/game/keys';
+import { FRESH, readSettings, settings } from '../src/game/settings';
 import { World, fingerprint } from '../src/sim/world';
 
 class Box implements store.Shelf {
@@ -88,9 +89,22 @@ describe('campaign progress', () => {
   });
 });
 
+describe('keys', () => {
+  it('swap when one is already taken, and always leave the fixed ones alone', () => {
+    settings.keys = {};
+    expect(bind('axe', 'q')).toBe(true);
+    expect([actionFor({ key: 'Q', code: 'KeyQ' }), actionFor({ key: 'x', code: 'KeyX' })]).toEqual(['axe', null]);
+    expect(bind('torch', 'q')).toBe(true);
+    expect([keyFor('torch'), keyFor('axe')]).toEqual(['q', 't']);
+    for (const k of ['escape', 'space', 'arrowup', 'f11', 'shift']) expect(bind('axe', k)).toBe(false);
+    settings.keys = {};
+    expect(actionFor({ key: '&', code: 'Digit1' })).toBe('span1'); // a French keyboard
+  });
+});
+
 describe('settings', () => {
   it('put anything missing or odd back to its usual value', () => {
-    expect(readSettings('{"volume":0.1,"pixel":"big","junk":1}')).toEqual({ ...FRESH, volume: 0.1 });
+    expect(readSettings('{"volume":0.1,"pixel":"big","junk":1,"keys":{"axe":7,"torch":"q"}}')).toEqual({ ...FRESH, volume: 0.1, keys: { torch: 'q' } });
     for (const bad of [null, '', 'null', '[', '7']) expect(readSettings(bad)).toEqual(FRESH);
   });
 });

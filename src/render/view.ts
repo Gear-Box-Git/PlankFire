@@ -34,6 +34,8 @@ export class BattleView {
   zoom = 1;
   pixel = 2;
   shake = 0;
+  /** Never shake the picture. */
+  steady = false;
 
   private screen: Screen;
   private scene = new THREE.Scene();
@@ -263,7 +265,7 @@ export class BattleView {
     cam.zoom = this.zoom;
     const px = (cam.top - cam.bottom) / this.zoom / this.screen.height;
     this.shake = Math.max(0, this.shake - dt * 2.2);
-    const jig = () => (Math.random() - 0.5) * this.shake * 0.5;
+    const jig = () => (Math.random() - 0.5) * (this.steady ? 0 : this.shake) * 0.5;
     const right = (this.look.x - this.look.y) * Math.SQRT1_2 + jig(), down = (this.look.x + this.look.y) * Math.SQRT1_2 * Math.sin(PITCH) + jig();
     const r = Math.round(right / px) * px, d = Math.round(down / px) * px / Math.sin(PITCH);
     const tx = (r + d) * Math.SQRT1_2, tz = (d - r) * Math.SQRT1_2;
