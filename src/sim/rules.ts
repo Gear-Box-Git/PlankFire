@@ -55,10 +55,10 @@ export const BUILDS: Record<BuildType, BuildRule> = {
     blurb: 'Keeps guns within 4 tiles firing even when cut off.', beatenBy: 'one good hit; it blows up everything beside it',
   },
   kite: {
-    name: 'Kite post', cost: 4, hp: 30, time: 3, only: 'kitehands',
+    name: 'Kite post', cost: 4, hp: 30, time: 6, only: 'kitehands',
     blurb: 'Flies a kite up to 9 tiles, over walls and guns, to drop small bombs behind the line.', beatenBy: 'Swivels under the string: a few hits cut it',
     // reload is the time between bombs over a target; see KITE for the rest of a flight.
-    gun: { min: 3, range: 9, damage: 12, reload: 1.6, hall: 0.3, flight: 0, kite: true },
+    gun: { min: 3, range: 9, damage: 10, reload: 1.6, hall: 0.3, flight: 0, kite: true },
   },
 };
 
