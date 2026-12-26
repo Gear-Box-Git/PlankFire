@@ -3,7 +3,7 @@ import { LIFTS, VARIANTS } from './pieces';
 import { next, weighted } from './rng';
 import {
   BUILDS, COMPANIES, ECONOMY, HALL, LAY, PIECES, SUPPLY, TILE, WIND, secs,
-  type BuildType, type CompanyId, type PieceType,
+  type BuildType, type CompanyId, type MapStyle, type PieceType,
 } from './rules';
 import type { Build, Command, GameMap, Player, SimEvent, State, Tile } from './state';
 import { DX, DZ } from './state';
@@ -15,6 +15,8 @@ export interface Setup {
   seed: number;
   players: { company: CompanyId; team?: number }[];
   map?: GameMap;
+  /** The kind of map to scatter when no map is given; any kind if left out. */
+  style?: MapStyle;
 }
 
 /**
@@ -24,6 +26,7 @@ export interface Setup {
 export class World {
   events: SimEvent[] = [];
   private reachable: Uint8Array[] = [];
+  private fromHome: Uint8Array[] = [];
   private stale = true;
   readonly size: number;
 
@@ -34,10 +37,13 @@ export class World {
 
   static create(setup: Setup): World {
     const rng = { s: setup.seed | 0 };
-    const map = setup.map ?? scatterMap(rng);
+    const map = setup.map ?? scatterMap(rng, setup.players.length, setup.style);
     const n = map.size * map.size;
+    // Anyone without a team gets a number that nobody else has, so that they really are alone.
+    const taken = new Set(setup.players.map(p => p.team));
+    const alone = () => { let t = 0; while (taken.has(t)) t++; taken.add(t); return t; };
     const players: Player[] = setup.players.map((p, id) => ({
-      id, team: p.team ?? id, company: p.company, timber: ECONOMY.start, hall: HALL.hp, alive: true,
+      id, team: p.team ?? alone(), company: p.company, timber: ECONOMY.start, hall: HALL.hp, alive: true,
       hand: Array.from({ length: LAY.handSize }, () => ({ piece: null, dealAt: 0 })),
       spawnAt: 0,
       stats: { laid: 0, built: 0, hauled: 0, lost: 0, burnt: 0 },
@@ -61,6 +67,12 @@ export class World {
   get supply(): Uint8Array[] {
     if (this.stale) this.refresh();
     return this.reachable;
+  }
+
+  /** Per player: 1 where their own hall can be walked to. Partners' halls may be joined to other places. */
+  get home(): Uint8Array[] {
+    if (this.stale) this.refresh();
+    return this.fromHome;
   }
 
   x = (cell: number) => cell % this.size;
@@ -95,6 +107,15 @@ export class World {
     return g < 0 ? -1 : this.state.map.islands[g].home;
   }
 
+  /** Does anyone on this team still have a hall? */
+  standing = (team: number) => this.state.players.some(p => p.alive && p.team === team);
+
+  /** The team that keeps everyone else off a cell, or -1. A home belongs to nobody once its whole team is gone. */
+  closedTo(cell: number): number {
+    const p = this.homeOf(cell);
+    return p >= 0 && this.standing(this.team(p)) ? this.team(p) : -1;
+  }
+
   /** Whose hall stands on a cell, or -1. */
   hallAt(cell: number): number {
     const p = this.homeOf(cell);
@@ -104,8 +125,8 @@ export class World {
   /** Can this team's people and supplies use a cell? */
   ours(cell: number, team: number): boolean {
     if (this.state.map.ground[cell] >= 0) {
-      const h = this.homeOf(cell);
-      return h < 0 || this.team(h) === team;
+      const t = this.closedTo(cell);
+      return t < 0 || t === team;
     }
     const t = this.tile(cell);
     return !!t && this.team(t.owner) === team;
@@ -116,21 +137,22 @@ export class World {
 
   refresh() {
     this.stale = false;
-    const teams = Math.max(...this.state.players.map(p => p.team)) + 1;
-    this.reachable = Array.from({ length: teams }, () => new Uint8Array(this.size * this.size));
-    for (const p of this.state.players) {
-      if (!p.alive) continue;
-      const seen = this.reachable[p.team];
-      const queue = this.state.map.halls[p.id].cells.filter(c => !seen[c]);
-      for (const c of queue) seen[c] = 1;
+    const n = this.size * this.size, teams = Math.max(...this.state.players.map(p => p.team)) + 1;
+    this.reachable = Array.from({ length: teams }, () => new Uint8Array(n));
+    this.fromHome = this.state.players.map(p => {
+      const seen = new Uint8Array(n), team = this.reachable[p.team];
+      if (!p.alive) return seen;
+      const queue = [...this.state.map.halls[p.id].cells];
+      for (const c of queue) seen[c] = team[c] = 1;
       for (let i = 0; i < queue.length; i++)
         for (let d = 0; d < 4; d++) {
           const c = this.near(queue[i], d);
           if (c < 0 || seen[c] || !this.ours(c, p.team)) continue;
-          seen[c] = 1;
+          seen[c] = team[c] = 1;
           queue.push(c);
         }
-    }
+      return seen;
+    });
     for (const b of this.state.builds) {
       if (!b) continue;
       const was = b.supplied;
@@ -295,12 +317,20 @@ export class World {
       case 'lift': {
         const t = s.tiles[cell];
         const piece = t && s.pieces[t.piece];
-        if (!t || !piece || piece.type !== 'draw' || t.owner !== player || t.liveAt > s.tick) return false;
+        if (!t || !piece || piece.type !== 'draw' || this.hostile(t.owner, player) || t.liveAt > s.tick) return false;
         const span = piece.cells.filter(c => s.tiles[c]?.piece === piece.id && s.tiles[c]!.lifts);
         if (!span.length || span.some(c => s.tiles[c]!.liveAt > s.tick || s.tiles[c]!.fire >= 0)) return false;
         piece.raised = !piece.raised;
         this.markStale();
         this.events.push({ e: 'lift', cell, raised: piece.raised });
+        return true;
+      }
+      case 'give': {
+        const to = s.players[cmd.to];
+        if (!to?.alive || cmd.to === player || to.team !== p.team || !Number.isInteger(cmd.amount) || cmd.amount <= 0 || cmd.amount > p.timber) return false;
+        p.timber -= cmd.amount;
+        to.timber += cmd.amount;
+        this.events.push({ e: 'gift', from: player, to: cmd.to, amount: cmd.amount });
         return true;
       }
     }
@@ -372,21 +402,46 @@ export class World {
     const best = Math.max(...standing.map(p => p.hall));
     let spared: Player | null = null;
     if (best <= 0) {
-      const most = Math.max(...standing.map(p => p.stats.hauled));
-      const level = standing.filter(p => p.stats.hauled === most);
-      spared = level[Math.floor(next(s.rng) * level.length)];
+      const hauled = (team: number) => s.players.reduce((n, p) => n + (p.team === team ? p.stats.hauled : 0), 0);
+      const teams = [...new Set(standing.map(p => p.team))], most = Math.max(...teams.map(hauled));
+      const level = teams.filter(t => hauled(t) === most), lucky = level[Math.floor(next(s.rng) * level.length)];
+      spared = standing.find(p => p.team === lucky)!;
     }
     for (const p of standing) {
       if (p.hall > 0 || p === spared) continue;
       p.alive = false;
-      this.events.push({ e: 'hallfell', player: p.id });
       s.trundlers = s.trundlers.filter(t => t.owner !== p.id);
     }
+    const fallen = standing.filter(p => !p.alive);
     const teams = new Set(s.players.filter(p => p.alive).map(p => p.team));
+    for (const p of fallen) {
+      const heir = s.players.find(q => q.alive && q.team === p.team);
+      this.events.push({ e: 'hallfell', player: p.id, heir: heir?.id ?? -1 });
+      if (heir) this.bequeath(p.id, heir.id);
+      else if (teams.size > 1) this.castOff(p.id);
+    }
     this.markStale();
     if (teams.size === 1) {
       s.winner = [...teams][0];
       this.events.push({ e: 'over', winner: s.winner });
+    }
+  }
+
+  /** A partner takes over the bridges, guns and timber of a fallen hall. */
+  private bequeath(from: number, to: number) {
+    const s = this.state;
+    for (const o of [...s.tiles, ...s.builds, ...Object.values(s.pieces)]) if (o && o.owner === from) o.owner = to;
+    s.players[to].timber += s.players[from].timber;
+    s.players[from].timber = 0;
+  }
+
+  /** A town with no friends left cuts its bridges loose as it sails. Its guns on land are left as wreckage. */
+  private castOff(player: number) {
+    const s = this.state;
+    for (let c = 0; c < s.tiles.length; c++) {
+      if (s.tiles[c]?.owner === player) this.dropTile(c);
+      const b = s.builds[c];
+      if (b && b.owner === player) destroyBuild(this, b, true);
     }
   }
 

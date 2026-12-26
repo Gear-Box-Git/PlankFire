@@ -127,3 +127,34 @@ export const WIND = {
   emberAt: 17 * 60, // after this the halls themselves begin to smoulder, so every match ends
   emberEvery: 3,
 };
+
+export type MapStyle = 'isles' | 'great' | 'shoals' | 'deep';
+interface Wreck { timber: number; r: number; near: number; far: number } // near and far: from a home
+
+/** Scattered maps. Every wreck and rock here is one per side; the middle is shared. */
+export const MAPS = {
+  sizeTwo: 35,
+  sizeFour: 43, // puts neighbours about as far apart as the two sides of a duel
+  home: 3.9,
+  great: 100, // a wreck with this much timber is a great one: a bigger hulk, worked by twice the crew
+  /** With four homes, one of these lies between each pair of neighbours. */
+  shared: { timber: 44, r: 2.3 },
+  styles: {
+    isles: {
+      name: 'Scattered isles', blurb: 'A little of everything.', middle: { timber: 60, r: 2.4 }, rocks: 1,
+      wrecks: [{ timber: 36, r: 2.2, near: 8, far: 11.5 }, { timber: 44, r: 2.3, near: 11, far: 16 }, { timber: 40, r: 2.1, near: 14, far: 20 }],
+    },
+    great: {
+      name: 'The great wreck', blurb: 'Lean pickings at home, and one huge hulk in the middle that everybody wants.', middle: { timber: 150, r: 3.7 }, rocks: 1,
+      wrecks: [{ timber: 30, r: 2.1, near: 8, far: 11.5 }, { timber: 24, r: 2, near: 11, far: 17 }],
+    },
+    shoals: {
+      name: 'Shoals', blurb: 'Many small islands close together. Short bridges, and guns everywhere.', middle: { timber: 30, r: 2 }, rocks: 3,
+      wrecks: [{ timber: 26, r: 1.9, near: 7.5, far: 10.5 }, { timber: 24, r: 1.9, near: 9, far: 13 }, { timber: 24, r: 1.9, near: 12, far: 17 }, { timber: 24, r: 1.9, near: 14, far: 21 }],
+    },
+    deep: {
+      name: 'Deep sky', blurb: 'Few islands, far apart and rich. Long bridges burn well.', middle: { timber: 70, r: 2.5 }, rocks: 0,
+      wrecks: [{ timber: 60, r: 2.6, near: 9.5, far: 12.5 }, { timber: 60, r: 2.6, near: 15, far: 21 }],
+    },
+  } satisfies Record<MapStyle, { name: string; blurb: string; middle: { timber: number; r: number }; rocks: number; wrecks: Wreck[] }>,
+};

@@ -1,10 +1,10 @@
 import { Captain, type Level } from '../ai/captain';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId } from '../sim/rules';
+import { BUILDS, LAY, PIECES, TICKS, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
 import type { Command, Dir, GameMap } from '../sim/state';
 import { World } from '../sim/world';
-import { BUILD_ORDER, Hud, type Tool } from '../ui/hud';
+import { BUILD_ORDER, GIFT, Hud, type Tool } from '../ui/hud';
 import { fits, guessDir, reach, type Fit } from './aim';
 import { actionFor, kbd, type Action } from './keys';
 import { Coach } from './coach';
@@ -32,6 +32,8 @@ export interface BattlePlan {
   me?: number;
   /** A finished map. Left out, one is scattered from the seed to suit the number of seats. */
   map?: GameMap;
+  /** The kind of map to scatter, if there is no `map`. Any kind if left out. */
+  style?: MapStyle;
   coach?: boolean;
   /** Nobody at this screen plays. Every seat needs a level. */
   watch?: boolean;
@@ -81,12 +83,13 @@ export class Battle {
     this.id = saved?.id ?? newId();
     this.me = plan.me ?? 0;
     // The match changes its map as wrecks are stripped, so the plan's own copy is left alone for a rematch.
-    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map) });
+    this.world = saved ? new World(saved.state) : World.create({ seed: plan.seed, players: plan.seats, map: plan.map && structuredClone(plan.map), style: plan.style });
     view.setWorld(this.world);
     let mind = 0;
     this.captains = plan.seats.flatMap((s, i) => (s.level ? [new Captain(i, s.level, plan.seed, saved?.minds[mind++])] : []));
     this.sides = sides(this.world, this.me, plan.seats.map(s => s.name));
-    this.hud = new Hud(this.world, this.sides, {
+    this.hud = new Hud(this.world, this.sides, plan.seats.map(s => !!s.name), {
+      give: to => { this.order({ do: 'give', to, amount: GIFT }, `You need ${GIFT} timber to give`); },
       visit: p => this.visit(p),
       pick: t => { this.choose(t); sound.pick(); },
       discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
@@ -199,7 +202,7 @@ export class Battle {
     if (cell < 0) return;
     if (!t) {
       const tile = w.state.tiles[cell];
-      if (tile?.owner === this.me && w.state.pieces[tile.piece]?.type === 'draw')
+      if (tile && !w.hostile(tile.owner, this.me) && w.state.pieces[tile.piece]?.type === 'draw')
         this.order({ do: 'lift', cell }, w.state.pieces[tile.piece].cells.some(k => (w.state.tiles[k]?.liveAt ?? 0) > w.state.tick) ? 'Still being laid' : 'It cannot move now');
       return;
     }
@@ -269,7 +272,7 @@ export class Battle {
     const i = c >= 0 ? w.state.map.islands[w.state.map.ground[c]] : undefined;
     if (i?.wreck) return i.wreck.timber > 0 ? `<b>Shipwreck</b>${i.wreck.timber} timber left. Reach it with a bridge and trundlers will strip it.` : '<b>Shipwreck</b>Stripped bare.';
     const tile = c >= 0 ? w.state.tiles[c] : null;
-    if (tile && w.state.pieces[tile.piece]?.type === 'draw' && tile.owner === this.me) return '<b>Your drawbridge</b>Click to lift or lower it.';
+    if (tile && w.state.pieces[tile.piece]?.type === 'draw' && !w.hostile(tile.owner, this.me)) return `<b>${escapeHtml(this.sides[tile.owner].whose)} drawbridge</b>Click to lift or lower it.`;
     return null;
   }
 
@@ -301,26 +304,28 @@ export class Battle {
       this.lag--;
       for (const c of this.captains) for (const cmd of c.think(w)) w.issue(c.player, cmd);
       w.step();
-      const events = w.drain();
+      const events = w.drain(), alive = w.state.players[this.me].alive;
       this.view.handle(events);
       for (const e of events) {
         const cell = e.e === 'fire' ? e.shot.from : e.e === 'lay' ? e.cells[0] : 'cell' in e ? e.cell : -1;
         this.sound.play(e, cell >= 0 ? this.view.project(cell) : null);
         if (this.plan.watch && e.e !== 'over') continue; // nobody is playing: no bells or messages
         if (e.e === 'deliver' && e.owner === this.me) this.sound.deliver();
-        if (e.e === 'cutoff' && e.owner === this.me) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
+        if (e.e === 'cutoff' && e.owner === this.me && alive) this.once('cut', 12, () => { this.hud.say('Your guns are cut off: 10 shots left each'); this.sound.alarm('cut'); });
         if (e.e === 'cutoff' && w.hostile(e.owner, this.me)) this.once('cut2', 12, () => this.hud.say('Rival guns are cut off', true));
-        if (e.e === 'ignite' && e.owner === this.me) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
+        if (e.e === 'ignite' && e.owner === this.me && alive) this.once('fire', 15, () => { this.hud.say('Your bridge is on fire'); this.sound.alarm(); });
         if (e.e === 'hallhit') {
           this.hud.hit(e.player);
           if (e.player === this.me && w.state.tick < 17 * 60 * TICKS) this.once('hall', 20, () => { this.hud.say('Your hall is under fire'); this.sound.alarm('hall'); });
         }
         if (e.e === 'hallfell' && w.state.winner < 0) {
-          this.hud.say(`${this.sides[e.player].whose} hall has burnt down`, w.hostile(e.player, this.me));
+          const lost = `${this.sides[e.player].whose} hall has burnt down`;
+          this.hud.say(e.heir === this.me ? `${lost}. Their bridges and guns are yours now` : e.player === this.me && e.heir >= 0 ? `${lost}. ${this.sides[e.heir].label} fights on with your guns` : lost, w.hostile(e.player, this.me));
           if (e.player === this.me) this.choose(null);
           // With nobody of ours left standing there is nothing to wait for, even if others fight on.
           if (!this.plan.watch && w.state.players.every(p => !p.alive || w.hostile(p.id, this.me))) this.finish(false, this.me);
         }
+        if (e.e === 'gift' && e.to === this.me) this.hud.say(`${this.sides[e.from].label} gave you ${e.amount} timber`, true);
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {
           const fell = events.findLast(f => f.e === 'hallfell');

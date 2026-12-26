@@ -1,10 +1,14 @@
 import { keyText, label, type Action } from '../game/keys';
 import { BUILDS, COMPANIES, PIECES, TICKS, WIND, type BuildType } from '../sim/rules';
 import type { World } from '../sim/world';
+import { panelColor } from '../game/livery';
 import { escapeHtml, type Side } from '../game/sides';
 import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
 
 export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
+
+/** How much timber one press hands to a partner. */
+export const GIFT = 5;
 
 export const BUILD_ORDER: BuildType[] = ['swivel', 'longtom', 'firepot', 'palisade', 'pump', 'magazine'];
 
@@ -22,6 +26,8 @@ export interface HudActions {
   speed(): void;
   /** Look at a player's hall. */
   visit(player: number): void;
+  /** Hand some timber to a partner. */
+  give(player: number): void;
 }
 
 /** Everything drawn over the battle: timber, clock, halls, the tray, tips and news. */
@@ -31,6 +37,7 @@ export class Hud {
   private timber = el('div', 'panel timber', '<b>0</b><span>timber<small></small></span>');
   private clock = el('div', 'panel clock', '<b></b><span></span>');
   private halls: HTMLButtonElement[];
+  private gives = new Map<number, HTMLButtonElement>();
   private tip = el('div', 'panel tip');
   private news = el('div', 'news');
   private pieces: HTMLButtonElement[] = [];
@@ -41,16 +48,24 @@ export class Hud {
   /** The tool under the pointer in the tray, so its card can be described. */
   hovered: Tool = null;
 
-  constructor(w: World, private sides: Side[], act: HudActions) {
+  constructor(w: World, private sides: Side[], private named: boolean[], act: HudActions) {
     // Our side stacks up from the bottom left with you at the foot, and everyone else from the bottom right.
     const ours = el('div', 'halls ours'), others = el('div', 'halls others');
     this.halls = w.state.players.map(p => {
-      const b = el('button', `panel hall ${p.company}`);
+      const b = el('button', 'panel hall');
+      b.style.background = panelColor(sides[p.id].livery);
       b.title = 'Look at this hall';
       b.onclick = () => { act.visit(p.id); b.blur(); };
       return b;
     });
     sides.forEach((s, i) => { if (s.side === 'me') ours.prepend(this.halls[i]); else (s.side === 'ally' ? ours : others).append(this.halls[i]); });
+    sides.forEach((s, i) => {
+      if (s.side !== 'ally') return;
+      const b = el('button', 'give', `Give ${GIFT} timber`);
+      b.onclick = () => { act.give(i); b.blur(); };
+      ours.append(b);
+      this.gives.set(i, b);
+    });
 
     const tray = el('div', 'panel tray');
     const card = (tool: Exclude<Tool, null>, label: string, html: string, cls = 'card') => {
@@ -129,9 +144,11 @@ export class Hud {
     for (const q of s.players) {
       const { side, label } = this.sides[q.id];
       const mood = q.hall <= 0 ? 'Burnt to the ground' : q.hall < 25 ? 'The hall is burning' : q.hall < 80 ? 'A cottage is burning' : COMPANIES[q.company].name;
-      const title = side === 'me' ? 'Your hall' : label === 'Rival' || label === 'Ally' ? `${label} hall` : escapeHtml(label);
+      const title = side === 'me' ? 'Your hall' : this.named[q.id] ? escapeHtml(label) : `${label} hall`;
       this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${q.hall}%"></i></div>`);
       this.halls[q.id].classList.toggle('gone', !q.alive);
+      const give = this.gives.get(q.id);
+      if (give) { give.hidden = !q.alive || !p.alive; give.classList.toggle('poor', p.timber < GIFT); }
     }
     this.pieces.forEach((b, i) => {
       const piece = p.hand[i].piece;
