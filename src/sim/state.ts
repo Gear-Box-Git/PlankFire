@@ -27,6 +27,8 @@ export interface GameMap {
   solid: number[];
   /** Cottages are only for show, but nothing can be built on them. */
   halls: { island: number; cells: number[]; cottages: number[]; door: number }[];
+  /** The great flagship, whole, standing at a cell, with this many of her wings mended. */
+  ship?: { cell: number; wings: number };
 }
 
 export interface Tile {
@@ -105,12 +107,17 @@ export interface Limits {
 }
 
 /** Rules that are different for everyone in this match, in place of the numbers in rules.ts. Times are in seconds. */
-export interface Twist { dryAt?: number; emberAt?: number; dewUntil?: number; scrap?: number }
+export interface Twist {
+  dryAt?: number; emberAt?: number; dewUntil?: number; scrap?: number;
+  /** Dark skies and rain, for the eye only. Lightning comes from the mission's script. */
+  storm?: boolean;
+}
 
 export interface Player {
   id: number;
   team: number;
   company: CompanyId;
+  color?: number; // a coat of their own, in place of the company's
   timber: number;
   hall: number;
   full: number; // the hall's strength at the start
@@ -171,5 +178,6 @@ export type SimEvent =
   /** `heir` is the partner who takes over the bridges and guns, or -1 if they fall. */
   | { e: 'hallfell'; player: number; heir: number }
   | { e: 'gift'; from: number; to: number; amount: number }
+  | { e: 'bolt'; cell: number } // lightning, in a mission
   | { e: 'dry' }
   | { e: 'over'; winner: number };

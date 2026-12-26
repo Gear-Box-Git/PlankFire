@@ -17,7 +17,12 @@ const COLD = [BLUE, 0x2f9c86], WARM = [RED, GOLD];
  * What everyone wears. A company flies its own colour; if two players share a company, the later one
  * gets a spare. With partners, each side has a pair of colours that go together.
  */
-export function liveries(players: Pick<Player, 'company' | 'team'>[]): Livery[] {
+export function liveries(players: Pick<Player, 'company' | 'team' | 'color'>[]): Livery[] {
+  // A coat of one's own comes first, and the rest are dressed as if they were alone.
+  if (players.some(p => p.color !== undefined)) {
+    const rest = liveries(players.filter(p => p.color === undefined));
+    return players.map(p => (p.color === undefined ? rest.shift()! : livery(p.company, p.color)));
+  }
   const teams = [...new Set(players.map(p => p.team))];
   const paired = teams.length === 2 && players.length > 2 && teams.every(t => players.filter(p => p.team === t).length <= 2);
   if (paired) {

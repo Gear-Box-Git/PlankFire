@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { liveries, type Livery } from '../game/livery';
+import { colorOf, liveries, type Livery } from '../game/livery';
 import { BUILDS, ECONOMY, FIRE, MAPS, secs, TICKS } from '../sim/rules';
 import type { Build, Dir, SimEvent, Shot } from '../sim/state';
 import type { World } from '../sim/world';
@@ -7,7 +7,7 @@ import { Effects } from './fx';
 import { islandModel } from './islands';
 import { KiteView } from './kites';
 import {
-  boatModel, buildModel, cottageModel, DECK_Y, hallModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel,
+  boatModel, buildModel, cottageModel, DECK_Y, flagshipModel, hallModel, logsModel, personModel, scrapModel, tileModel, trundlerModel, wreckModel,
 } from './models';
 import { Screen } from './screen';
 
@@ -92,7 +92,7 @@ export class BattleView {
     this.fx.clear();
     this.kites.clear();
     this.shake = 0;
-    this.wrecks = []; this.halls = []; this.people = [];
+    this.ship = null; this.wrecks = []; this.halls = []; this.people = [];
     this.dress = liveries(w.state.players);
     this.land = new THREE.Group();
     this.scene.add(this.land);
@@ -100,6 +100,8 @@ export class BattleView {
     this.placeSun();
     for (const shot of w.state.shots) this.loose(shot); // a saved battle may have some in the air
   }
+  private ship: { obj: THREE.Object3D; wings: number } | null = null;
+  private flash = 0; // lightning, fading
   private dress: Livery[] = [];
   private land: THREE.Group | null = null;
   private shores: THREE.Object3D[] = []; // islands are the only models made afresh for each map
@@ -237,7 +239,8 @@ export class BattleView {
       } else if (e.e === 'destroyed') { this.fx.burst(x, 0.4, z, 1.3); this.fx.splinters(x, 0.4, z, 10); }
       else if (e.e === 'blast') {
         this.fx.blast(x, 0.4, z); this.fx.splinters(x, 0.4, z, 45, false, 1.6); this.shake = 1;
-      } else if (e.e === 'fall') this.fx.fall(x, z, e.iron);
+      } else if (e.e === 'bolt') { this.fx.bolt(x, z); this.flash = 1; }
+      else if (e.e === 'fall') this.fx.fall(x, z, e.iron);
       else if (e.e === 'douse') this.fx.water(this.w.x(e.from) + 0.4, 0.8, this.w.z(e.from), x, z);
       else if (e.e === 'splat') this.fx.splinters(x, 0.2, z, 4);
       else if (e.e === 'lay') this.fx.splinters(this.w.x(e.cells[0]), 0.1, this.w.z(e.cells[0]), 2, e.iron);
@@ -311,6 +314,12 @@ export class BattleView {
     this.aimShadows(tx, tz);
     const dry = this.w.dry ? Math.min(1, (s.tick - this.w.dryAt) / secs(8)) : 0;
     this.sun.color.set(0xffe6c6).lerp(new THREE.Color(0xffa35c), dry * 0.7);
+    this.flash = Math.max(0, this.flash - dt * 3);
+    if (this.w.state.twist.storm) {
+      this.sun.color.set(0x9db4d8);
+      this.sun.intensity = 1.7 + (this.steady ? 1 : 4) * this.flash;
+      if (dt > 0) this.fx.rain(this.look.x, this.look.y, 14);
+    } else this.sun.intensity = 3.6;
     this.screen.draw(this.scene, cam, this.clock * (1 + dry), new THREE.Vector2(right, -down), dry);
   }
 
@@ -465,8 +474,28 @@ export class BattleView {
     }
   }
 
+  /** The flagship gains wings as she is mended, and leaves the ground when her side has won. */
+  private drawShip(dt: number) {
+    const s = this.w.state, { ship, ground, islands } = s.map;
+    if (!ship) return;
+    const crew = s.players[Math.max(0, islands[ground[ship.cell]].home)];
+    if (this.ship?.wings !== ship.wings) {
+      if (this.ship) this.land!.remove(this.ship.obj);
+      const obj = flagshipModel(colorOf(this.dress[crew.id]), ship.wings);
+      obj.position.set(this.w.x(ship.cell), 0, this.w.z(ship.cell));
+      this.land!.add(obj);
+      this.ship = { obj, wings: ship.wings };
+    }
+    if (s.winner === crew.team) {
+      const p = this.ship!.obj.position;
+      p.y += dt * Math.min(1.6, 0.25 + p.y * 0.7);
+      p.x += dt * p.y * 0.25; p.z += dt * p.y * 0.12;
+    }
+  }
+
   private drawPlaces(dt: number) {
     const s = this.w.state;
+    this.drawShip(dt);
     for (const p of this.people) p.position.y = Math.abs(Math.sin(this.clock * 2 + p.position.x)) * 0.04;
     for (const v of this.wrecks) {
       const wreck = s.map.islands[v.island].wreck!;

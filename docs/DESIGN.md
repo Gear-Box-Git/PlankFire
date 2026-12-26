@@ -59,6 +59,12 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 | Fair play | A rival in a mission may start with less timber, or be given it more slowly, never more or faster than usual. | The computer never cheats. |
 | One long bridge | Each span starts from your newest one that still stands, or from any side of a neutral island it touches. | The page asks for a win with one long bridge; islands on the way keep it a battle. |
 | Burning behind | Pim's camp moves from island to island, giving 6 timber at each, and the planks behind catch fire on arrival. | Supply runs from the hall, which is lost here. |
+| Kites taught late | Mission 12 is a fort with nothing to cut, only a Magazine behind its guns. | The Kitehands' tool gets a problem that only it solves well. |
+| Turncoat | Ottoline changes sides after four minutes, or once the Tallow hall is below 70, with a warning 25 seconds before. Only the Tallow hall has to burn. | A betrayal should be a surprise, never a trick. |
+| Holding the middle | An island is held by the side with a gun on it and a bridge to it, while no rival gun is there. The clock never runs back. | Easy to say, and to see. |
+| Storm | Lightning lights one plank every eight seconds, on each side in turn. | The weather has no favourites. |
+| The finale | All three companies at once. It is won by hauling 150 timber home to mend the flagship, or by burning all three halls. | One against three is lost by waiting, so the goal rewards building outward under fire. |
+| Pim's colours | Green in the last act, whoever's kit is in use. | Nobody's coat fits any more. |
 | Hand-made maps | Missions always have the same map and first pieces. | A puzzle must be the same puzzle when tried again. |
 
 ## Numbers that moved

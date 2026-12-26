@@ -101,7 +101,7 @@ describe('every mission', () => {
       for (const b of w.state.builds) if (b) {
         expect(w.state.map.ground[b.cell] >= 0 || w.state.tiles[b.cell], `a ${b.type} hangs in the sky`).toBeTruthy();
         expect(w.state.map.solid.includes(b.cell), `a ${b.type} stands in a wall`).toBe(false);
-        expect(b.supplied, `a ${b.type} has no supply`).toBe(true);
+        if (b.type !== 'magazine') expect(b.supplied, `a ${b.type} has no supply`).toBe(true);
       }
       for (let i = 0; i < 200; i++) { w.step(); story.step(w.drain()); }
       expect(w.state.winner).toBe(-1);
@@ -114,7 +114,7 @@ describe('every mission', () => {
       run(1);
       expect(() => b.run?.(story.stage), b.id).not.toThrow();
       w.refresh();
-      for (const o of w.state.builds) expect(!o || o.supplied, `${b.id} plants a gun with no supply`).toBe(true);
+      for (const o of w.state.builds) expect(!o || o.type === 'magazine' || o.supplied, `${b.id} plants a gun with no supply`).toBe(true);
     }
   });
   it.each(MISSIONS.map(m => m.id))('%s: goes on the same after being saved and loaded', id => {
@@ -191,5 +191,91 @@ describe('Burning Behind', () => {
     slow.run(300);
     expect(slow.w.state.winner).toBe(1);
     expect(slow.story.memory.lost).toBe('The fire caught up.');
+  });
+});
+
+describe('the last two acts', () => {
+  const quiet = (id: string) => {
+    // The script alone, with nobody thinking.
+    const m = MISSIONS.find(q => q.id === id)!, plan = planFor(m, 'steady');
+    const w = World.create({ seed: 7, players: plan.seats, map: plan.map, twist: plan.twist }), story = new Story(m, w, 0, 'steady');
+    const run = (secs: number) => { for (let i = 0; i < secs * 20 && w.state.winner < 0; i++) { w.step(); story.step(w.drain()); } };
+    return { w, story, s: story.stage, run };
+  };
+  it('a kite from the bare island blows up the Magazine', () => {
+    const { w, story, s, run } = quiet('strings');
+    s.bridge(0, [[8, 26], [9, 26], [9, 20]]);
+    s.plant(0, 'kite', 6, 24);
+    run(5);
+    expect(story.current?.id).toBe('post'); // from home it reaches nothing, so it does not count
+    s.plant(0, 'kite', 9, 20);
+    let cut = 0;
+    for (let i = 0; i < 90 && story.memory.goals.store === undefined; i++) { run(1); if (w.state.kites.some(k => k.phase === 'sewing')) cut++; }
+    expect([story.memory.goals.store !== undefined, cut]).toEqual([true, 0]);
+    expect(w.state.players[0].hall).toBe(100);
+  });
+  it('the race is lost if they get there first', () => {
+    const { w, story, run } = quiet('the-long-haul');
+    w.state.players[1].stats.hauled = 120;
+    run(1);
+    expect([w.state.winner === 0, story.memory.lost]).toEqual([false, 'The Tallow Company got there first.']);
+  });
+  it('Ottoline warns, then turns, and only the Tallow hall must fall', () => {
+    const { w, run } = quiet('turncoat');
+    run(239);
+    expect(w.hostile(0, 2)).toBe(false);
+    run(20);
+    expect(w.hostile(0, 2)).toBe(false);
+    run(10);
+    expect([w.hostile(0, 2), w.hostile(1, 2)]).toEqual([true, false]);
+    w.hurtHall(1, 999);
+    run(1);
+    expect([w.state.winner, w.state.players[2].alive]).toEqual([0, true]);
+  });
+  it('Turncoat is lost with your own hall, before she turns or after', () => {
+    const { w, run } = quiet('turncoat');
+    w.hurtHall(0, 999);
+    run(1);
+    expect([w.state.winner, w.state.players[2].alive]).toEqual([1, true]);
+  });
+  it('burning every hall ticks the goals and gives the flagship her wings', () => {
+    const { w, story, run } = quiet('the-flagship');
+    for (const p of [1, 2, 3]) w.hurtHall(p, 999);
+    run(1);
+    expect([w.state.winner, w.state.map.ship?.wings, story.memory.goals.refit !== undefined]).toEqual([0, 2, true]);
+  });
+  it('the middle is held with a gun and a bridge, and not while a rival gun is there', () => {
+    const { w, story, s, run } = quiet('the-middle-wrecks');
+    s.bridge(0, [[8, 30], [18, 30], [18, 22]], true);
+    s.plant(0, 'swivel', 18, 20);
+    run(10);
+    expect(story.memory.n.mine).toBeGreaterThan(7);
+    s.plant(1, 'palisade', 20, 16);
+    s.plant(1, 'longtom', 20, 15, 3);
+    const had = story.memory.n.mine;
+    run(1);
+    expect(story.memory.n.mine - had).toBeLessThanOrEqual(1);
+    w.state.builds.forEach((b, c) => { if (b?.owner === 1) w.state.builds[c] = null; });
+    run(160);
+    expect(w.state.winner).toBe(0);
+  });
+  it('lightning strikes both sides', () => {
+    const { w, s } = quiet('the-middle-wrecks');
+    s.bridge(0, [[9, 31], [13, 31]]);
+    s.bridge(1, [[27, 5], [23, 5]]);
+    const m = MISSIONS.find(q => q.id === 'the-middle-wrecks')!, bolt = m.beats!.find(b => b.id === 'bolt')!, before = w.drain().length;
+    bolt.run!(s); bolt.run!(s);
+    const hit = w.drain().filter(e => e.e === 'bolt').map(e => (e.e === 'bolt' ? w.state.tiles[e.cell]!.owner : -1));
+    expect([before >= 0, hit.sort()]).toEqual([true, [0, 1]]);
+  });
+  it('the flagship gains her wings and wins the campaign', () => {
+    const { w, run } = quiet('the-flagship');
+    expect(w.state.map.ship?.wings).toBe(0);
+    w.state.players[0].stats.hauled = 90;
+    run(0.1);
+    expect(w.state.map.ship?.wings).toBe(1);
+    w.state.players[0].stats.hauled = 160;
+    run(0.1);
+    expect([w.state.map.ship?.wings, w.state.winner]).toEqual([2, 0]);
   });
 });

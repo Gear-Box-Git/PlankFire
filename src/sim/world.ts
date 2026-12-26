@@ -15,7 +15,7 @@ import { stepTrundlers } from './trundlers';
 export interface Setup {
   seed: number;
   /** Timber and hall strength are the usual ones unless given. */
-  players: { company: CompanyId; team?: number; timber?: number; hall?: number; limits?: Limits }[];
+  players: { company: CompanyId; team?: number; color?: number; timber?: number; hall?: number; limits?: Limits }[];
   twist?: Twist;
   map?: GameMap;
   /** The kind of map to scatter when no map is given; any kind if left out. */
@@ -48,7 +48,7 @@ export class World {
     const taken = new Set(setup.players.map(p => p.team));
     const alone = () => { let t = 0; while (taken.has(t)) t++; taken.add(t); return t; };
     const players: Player[] = setup.players.map((p, id) => ({
-      id, team: p.team ?? alone(), company: p.company, timber: p.timber ?? ECONOMY.start, hall: p.hall ?? HALL.hp, full: p.hall ?? HALL.hp, alive: true,
+      id, team: p.team ?? alone(), company: p.company, ...(p.color !== undefined && { color: p.color }), timber: p.timber ?? ECONOMY.start, hall: p.hall ?? HALL.hp, full: p.hall ?? HALL.hp, alive: true,
       hand: Array.from({ length: LAY.handSize }, () => ({ piece: null, dealAt: 0 })),
       spawnAt: 0, limits: structuredClone(p.limits ?? {}), camps: [],
       stats: { laid: 0, built: 0, hauled: 0, lost: 0, burnt: 0 },
