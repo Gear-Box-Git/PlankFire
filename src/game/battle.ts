@@ -3,7 +3,8 @@ import { missionById } from '../campaign/missions';
 import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
+import { claimTime, middle, stillJoined } from '../sim/claims';
+import { BUILDS, CLAIM, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
 import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, el, GIFT, Hud, type Tool } from '../ui/hud';
@@ -300,10 +301,27 @@ export class Battle {
       return `<b>${escapeHtml(this.sides[b.owner].whose)} ${rule.name}</b>${Math.ceil((b.hp / rule.hp) * 100)}% strength. ${supply || `Beaten by ${rule.beatenBy}.`}`;
     }
     const i = c >= 0 ? w.state.map.islands[w.state.map.ground[c]] : undefined;
-    if (i?.wreck) return i.wreck.timber > 0 ? `<b>Shipwreck</b>${i.wreck.timber} timber left. Reach it with a bridge and trundlers will strip it.` : '<b>Shipwreck</b>Stripped bare.';
+    if (i && w.closedTo(c) < 0) {
+      const name = i.wreck ? 'Shipwreck' : 'Island', timber = i.wreck ? (i.wreck.timber > 0 ? `${i.wreck.timber} timber left. ` : 'Stripped bare. ') : '';
+      return `<b>${name}</b>${timber}${this.standing(i.id)}`;
+    }
     const tile = c >= 0 ? w.state.tiles[c] : null;
     if (tile && w.state.pieces[tile.piece]?.type === 'draw' && !w.hostile(tile.owner, this.me)) return `<b>${escapeHtml(this.sides[tile.owner].whose)} drawbridge</b>Click to lift or lower it.`;
     return null;
+  }
+
+  /** Who holds an island, who is taking it, and what to do about it. */
+  private standing(island: number): string {
+    const w = this.world, { owner, by, done } = w.state.claims[island], rent = w.state.twist.rent ?? CLAIM.rent;
+    const who = (p: number) => escapeHtml(this.sides[p].label), foe = (p: number) => w.hostile(p, this.me);
+    const left = by < 0 ? 0 : Math.ceil((claimTime(owner) - done) / TICKS);
+    const isle = w.state.map.islands[island], here = middle(w, isle);
+    if (owner < 0 && by < 0 && new Set(w.state.players.filter(p => p.alive && w.home[p.id][here]).map(p => p.team)).size > 1) return 'Nobody holds it yet: more than one side is here. It goes to whoever has the only guns on it.';
+    if (owner < 0) return by < 0 ? `Nobody holds it. Keep a bridge to it for ${CLAIM.free} seconds to claim it.` : foe(by) ? `<span class="bad">${who(by)} will hold it in ${left} s.</span>` : `Yours in ${left} s.`;
+    const both = stillJoined(w, isle);
+    if (foe(owner)) return by >= 0 && !foe(by) ? (both ? `Their flag comes down in ${left} s. Then plant a gun at once: it goes to whoever has the only guns here.` : `${who(owner)} held it. Yours in ${left} s.`) : `<span class="bad">Held by ${who(owner)}.</span> Join it with a bridge and break every gun they have on it. Cut their own bridge to it as well, and it is yours.`;
+    if (by >= 0) return `<span class="bad">You lose it in ${left} s. Plant a gun on it!</span>`;
+    return `Held by ${owner === this.me ? 'you' : who(owner)}. Only your side can build here${isle.wreck?.timber ? ' or take its timber' : ''}${rent ? `, and it pays 1 timber every ${rent} seconds while joined to ${owner === this.me ? 'your' : 'their'} hall` : ''}. A gun on it keeps it safe.`;
   }
 
   // ---- running ----
@@ -373,6 +391,17 @@ export class Battle {
           // With nobody of ours left standing there is nothing to wait for, even if others fight on.
           if (!this.plan.watch && w.state.players.every(p => !p.alive || w.hostile(p.id, this.me))) this.finish(false, this.me);
         }
+        if (e.e === 'claim') {
+          const ours = e.owner >= 0 && !w.hostile(e.owner, this.me);
+          if (e.owner === this.me) { this.once('claim', 4, () => this.hud.say(e.from < 0 ? 'You claim an island' : 'You take an island from a rival', true)); this.sound.claim(); }
+          else if (e.from >= 0 && !ours && !w.hostile(e.from, this.me)) this.once('unclaim', 4, () => {
+            const whose = e.from === this.me ? 'your' : "your ally's";
+            this.hud.say(e.owner < 0 ? `One of ${whose} islands is up for grabs. Plant a gun on it` : `${this.sides[e.owner].label} took one of ${whose} islands`);
+            this.sound.alarm();
+          });
+          else if (e.owner < 0 && w.supply[w.team(this.me)][e.cell]) this.once('freed', 4, () => this.hud.say('A rival island is up for grabs. Plant a gun on it', true));
+        }
+        if (e.e === 'contest' && e.owner === this.me && w.hostile(e.by, this.me)) this.once('contest', 15, () => { this.hud.say('A rival is taking your island. Plant a gun on it'); this.sound.alarm(); });
         if (e.e === 'gift' && e.to === this.me) this.hud.say(`${this.sides[e.from].label} gave you ${e.amount} timber`, true);
         if (e.e === 'dry') this.hud.say('A dry wind rises. Fire spreads twice as fast');
         if (e.e === 'over') {

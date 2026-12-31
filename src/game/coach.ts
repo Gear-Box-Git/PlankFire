@@ -1,3 +1,4 @@
+import { CLAIM } from '../sim/rules';
 import type { SimEvent } from '../sim/state';
 import type { World } from '../sim/world';
 import { keyed } from './keys';
@@ -11,7 +12,8 @@ const reached = (w: World, me: number) => w.state.map.islands.some(i => i.wreck 
 const LESSONS: Lesson[] = [
   { title: 'Lay a span', text: 'Pick one of the three pieces below, then click in the sky beside your island. {turn} turns it.', done: (w, me) => w.state.players[me].stats.laid > 0 },
   { title: 'Reach a shipwreck', text: 'Timber is your only money. Build to the nearest wreck. Drag, or use {up} {left} {down} {right}, to look around. The wheel zooms.', done: reached },
-  { title: 'Plant a gun', text: 'Your trundlers will bring timber home. Spend 2 on a Swivel, on a bridge or island, facing where your rival will come from.', done: (w, me) => w.state.builds.some(b => b?.owner === me && b.type === 'swivel') },
+  { title: 'Claim the island', text: `Keep your bridge joined to it for ${CLAIM.free} seconds and your flag goes up. Only your side can then build there and take its timber.`, done: (w, me) => w.state.claims.some(c => c.owner >= 0 && !w.hostile(c.owner, me)) },
+  { title: 'Plant a gun', text: 'Your trundlers will bring timber home. Spend 2 on a Swivel, on a bridge or island, facing where your rival will come from. An island with no gun on it can be taken from you.', done: (w, me) => w.state.builds.some(b => b?.owner === me && b.type === 'swivel') },
   { title: 'Push toward their hall', text: 'Bridges burn, so keep a Pump near your guns. Long Toms hit hard but only straight ahead: come at them from the side. Burn the rival hall to win.', done: w => w.state.tick > 20 * 60 * 7 },
 ];
 

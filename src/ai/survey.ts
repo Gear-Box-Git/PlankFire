@@ -134,6 +134,9 @@ export class Survey {
       }
       if (f.type === 'magazine')
         for (const o of this.foes) if (o !== f && w.dist(o.cell, f.cell) <= 1.5) v += BUILDS[o.type].cost;
+      // The gun that holds an island we could walk onto.
+      const isle = s.map.ground[f.cell];
+      if (isle >= 0 && BUILDS[f.type].gun && w.supply[team][f.cell] && w.heldAgainst(team, f.cell) >= 0) v += 1.5;
       this.prize.set(f, v);
     }
   }

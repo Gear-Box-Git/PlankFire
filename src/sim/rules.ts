@@ -127,6 +127,14 @@ export const SUPPLY = { reserve: 10, magazineRange: 4 };
 
 export const LAND = { guns: 4 }; // guns one side can stand on an island that is not its home
 
+/** Islands can be held. A holder alone builds there and works its wreck. */
+export const CLAIM = {
+  every: 0.5, // how often it is looked at
+  free: 6, // seconds to claim an island that nobody holds
+  take: 12, // and to take one that a rival holds, with no gun of theirs left on it
+  rent: 20, // seconds for each timber that an island pays its holder
+};
+
 export const ECONOMY = {
   start: 12,
   trickle: 4, // seconds for each timber the hall gives by itself, so nobody is ever stuck

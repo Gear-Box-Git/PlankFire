@@ -79,7 +79,7 @@ export function soundState(raw: unknown, players: number): raw is State {
   const s = raw as State, n = s?.map?.size;
   return Number.isInteger(n) && n > 0 && n <= 100 && Number.isInteger(s.tick) && s.tick >= 0 && [s.tiles, s.builds, s.scrap, s.map.ground].every(a => Array.isArray(a) && a.length === n * n)
     && Array.isArray(s.players) && s.players.length === players && s.map.halls?.length === players
-    && s.players.every(p => [p?.timber, p?.hall, ...Object.values(p?.stats ?? {})].every(Number.isFinite)) && Array.isArray(s.trundlers) && Array.isArray(s.shots) && plain(raw);
+    && s.players.every(p => [p?.timber, p?.hall, ...Object.values(p?.stats ?? {})].every(Number.isFinite)) && Array.isArray(s.trundlers) && Array.isArray(s.shots) && Array.isArray(s.claims) && s.claims.length === s.map.islands?.length && s.claims.every(c => [c?.owner, c?.by].every(p => Number.isInteger(p) && p >= -1 && p < players) && Number.isFinite(c.done)) && plain(raw);
 }
 
 /** No markup in any text. */

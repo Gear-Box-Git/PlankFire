@@ -320,6 +320,8 @@ export class Sound {
   // ---- signals to the player ----
 
   deliver() { this.hit('logs', null, { gap: 0.25 }); this.hit('coin', null, { bus: 'signals', gap: 0.25 }); }
+  /** An island is ours. */
+  claim() { this.hit('horn', null, { bus: 'signals', gap: 1, gain: 0.5, rate: 1.3 }); }
   click() { this.hit('click', null, { bus: 'signals' }); }
   /** A piece or a tool taken in hand. */
   pick() { this.hit('pick', null, { bus: 'signals' }); }

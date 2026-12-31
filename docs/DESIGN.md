@@ -11,7 +11,7 @@ The design page sets the rules, the feel and the look. This file records what it
 | What do spans cost? | 1 timber each. | Timber is the only money, so ground has to cost some. |
 | How fast are they laid? | 1 second a tile. The next piece is dealt when the span is finished. | Gives a race in the opening and limits spam. |
 | Where can a span go? | It must start beside a bridge or island joined to your hall. It may not cover a rival's planks. Parts that come down on an island or your own planks rest there and are left out. | Without this, a gap of one tile could not be closed. |
-| What joins? | Tiles side by side join by themselves. Islands belong to nobody and carry supply for everyone. Nobody can use a rival's home island. | Simple to see. |
+| What joins? | Tiles side by side join by themselves. Islands carry supply for everyone, whoever holds them. Nobody can use a rival's home island. | Simple to see. |
 | "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. An island away from home holds 4 guns a side; your own home has no limit. | A gun and its pump should fit on one span. Without the island limit the middle filled with a dozen guns, and the war left the bridges. |
 | Discarding | Costs 1 timber, and never deals the same piece back. | The page suggests it. |
 | Being broke | The hall gives 1 timber every 4 seconds. It gives faster, down to 40% of that time, as the hall burns, and in 60% of the time while no trundler has work. | Nobody can be stuck with nothing to do, and a side that is losing can still fight back. Working a wreck always pays better than sitting still. |
@@ -31,6 +31,21 @@ The design page sets the rules, the feel and the look. This file records what it
 | Knocked out of a four-way war | The battle ends for you there. | Watching computers finish is dull. |
 | Colours | Each company flies its own. A second player of the same company gets a spare. In 2 against 2 one side wears blue and teal, the other red and yellow. | Friend and foe must be told apart at a glance. |
 | Damp roofs | Halls take 35% harm for the first 7 minutes, and 2.5 times harm in the dry wind. | A rush can hurt, but rarely ends a match before it starts, and late attacks break a deadlock. |
+
+## Island claims
+
+Asked for after 1.0.0; the page has nothing on it.
+
+| Question | Decision | Why |
+|---|---|---|
+| How is an island claimed? | By keeping a bridge to it for 6 seconds. There is no button. | Reaching it is the work, and everything else in this game acts on its own. |
+| What if both sides arrive? | Nobody gets it until only one side has a gun there that can fire. | It gives the first guns in the middle something to fight over. |
+| What does it give? | Only the holder's side can build there and work its wreck. It pays 1 timber every 20 seconds while joined to the holder's hall. | Ground worth fighting for, and a use for bare rocks. |
+| How is it taken? | A rival bridge joined to it for 12 seconds while no gun of the holder's stands there that can fire. If the holder is still joined too, it only becomes free, and then goes to whoever has the only guns there. An attack broken off slips back at the same speed. | A gun is a garrison. Cut it off and let it run dry, or break it. Without the step of being free, an island with two bridges and no guns changed hands every 12 seconds. |
+| Can rivals still cross it? | Yes, and it still carries their supply. | Otherwise a flag would be a wall, and a flag going up would cut off guns at a stroke. |
+| How do you see it? | A flag, and the shore painted in the holder's colour. The taker's colour creeps round the shore as the flag comes down. Each hall's panel counts its islands. | Readable zoomed out. |
+| When a hall falls | A partner inherits its islands. Otherwise they are free again. | As with bridges. |
+| In the campaign | The same, but islands pay nothing. | Timber there is measured out for each puzzle. |
 
 ## The Kitehands
 
@@ -116,6 +131,7 @@ Patience with timber matters more than speed: teaching Fierce to wait for a good
 - **Before this work** (Ironwrights against Tallow, 40 matches): median 8 minutes, and whoever led a third of the way in won 88%.
 - **Ironwrights against themselves** (100 matches): median 15 minutes, middle half 10 to 18, and that figure is 74%.
 - **Between companies** (60 matches each): Ironwrights 34 to 26 Tallow (median 12.5 minutes), Ironwrights 29 to 31 Kitehands (10.7), Tallow 29 to 31 Kitehands (9.7). Chance alone could explain each of these gaps. An early lead still wins 77% to 88%.
+- **With island claims** (Ironwrights against Tallow, 64 matches): 30 to 34, median 11.6 minutes, 17% settled by the embers, and an early lead wins 78%. A match without them, over 48, came to 12.5 minutes, 42% and 75%. So claims break stalemates, and there is no sign beyond chance that they help whoever is ahead.
 - **Still to improve:** a quarter to nearly a half of even matches pass 17 minutes and are settled by the embers, and first shots come within the first minute, not after three as the page imagines.
 
 These are computers. No person has yet judged the balance.

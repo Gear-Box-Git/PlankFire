@@ -24,5 +24,5 @@ export function missionById(id: string): Mission {
 
 /** The battle for a mission. The same mission always has the same map and the same first pieces. */
 export function planFor(m: Mission, level: Level, seed = 7): BattlePlan {
-  return { mode: 'campaign', mission: { id: m.id, level }, seed, seats: m.seats(level), map: m.map(), twist: m.rules };
+  return { mode: 'campaign', mission: { id: m.id, level }, seed, seats: m.seats(level), map: m.map(), twist: { rent: 0, ...m.rules } };
 }

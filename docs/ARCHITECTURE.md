@@ -5,7 +5,7 @@ src/sim/      the match itself. No drawing, no page, no clock, no Math.random.
   rules.ts      every number
   state.ts      the shape of a match, commands and events
   world.ts      orders, supply, one tick, winning
-  fire.ts guns.ts trundlers.ts kites.ts   one system each
+  fire.ts guns.ts trundlers.ts kites.ts claims.ts   one system each
   map.ts        plans -> maps, and the scattered map
 src/campaign/ missions: maps laid by hand, goals, scripts and what is said
 src/ai/       computer players: read the World, return commands

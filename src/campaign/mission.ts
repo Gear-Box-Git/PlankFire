@@ -47,6 +47,7 @@ export interface Mission {
   map(): GameMap;
   /** Seat 0 is the player. A seat with no level does nothing by itself. */
   seats(level: Level): Seat[];
+  /** Claimed islands pay nothing in a mission unless `rent` is given here: the timber in each is measured out. */
   rules?: Twist;
   /** The same at every level, so nobody is asked how hard it should be. */
   fixed?: boolean;
