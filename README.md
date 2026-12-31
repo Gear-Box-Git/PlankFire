@@ -15,7 +15,7 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 
 ## How to play
 
-1. Pick one of your three spans and click in the sky beside your island. `R` turns it.
+1. Pick one of your nine spans and click in the sky beside your island. It stands at once. `R` turns it. A fresh nine comes every 5 seconds, or as soon as you use them up.
 2. Reach a shipwreck. Trundlers bring its timber home, and timber is your only money.
 3. Plant guns on your bridges and islands. They fire by themselves.
 4. Keep your line joined to your hall. Guns that are cut off have 10 shots left.
@@ -24,9 +24,9 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 
 | Keys | |
 |---|---|
-| `1` to `3` | pick a span |
-| `4` to `9` | Swivel, Long Tom, Firepot, Palisade, Pump, Magazine |
-| `0` | Kite post (Kitehands only) |
+| Number pad `1` to `9` | pick a span (or `Shift` with `1` to `9`) |
+| `1` to `6` in the top row | Swivel, Long Tom, Firepot, Palisade, Pump, Magazine |
+| `7` in the top row | Kite post (Kitehands only) |
 | `R` | turn what you are placing |
 | `X`, `T` | Axe, Torch |
 | Right-click, `Esc` | put the tool away |

@@ -54,10 +54,10 @@ await shot('keys');
 await press('Back'); await press('Back');
 // The show fight ends behind the menu and another begins: the menu must not notice.
 await page.evaluate(() => { const b = plankfire.battle; b.onEnd(true); });
-await page.keyboard.press('4');
+await page.keyboard.press('1');
 check('keys stay with the menu when the fight behind it starts again', await page.evaluate(() => plankfire.battle.tool) === null);
 await press('Single battle'); await press('Start the battle');
-await page.keyboard.press('4');
+await page.keyboard.press('1');
 check('keys reach the battle', await page.evaluate(() => plankfire.battle.tool?.type) === 'swivel');
 await page.evaluate(() => {
   // Something of ours to find again after loading.
@@ -67,10 +67,10 @@ await page.evaluate(() => {
 await page.keyboard.press('t');
 check('the new key works', await page.evaluate(() => plankfire.battle.tool?.kind) === 'axe');
 check('and the tray shows it', await page.locator('[data-key=axe]').textContent() === 'T');
-await page.keyboard.press('t'); await page.keyboard.press('4');
+await page.keyboard.press('t'); await page.keyboard.press('1');
 await run(70);
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); // the tool, then the menu
-await page.keyboard.press('5');
+await page.keyboard.press('2');
 check('keys do not reach a battle under a menu', await page.evaluate(() => plankfire.battle.tool) === null);
 await shot('pause');
 await press('Settings'); await page.keyboard.press('Escape');

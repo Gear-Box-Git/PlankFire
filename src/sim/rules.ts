@@ -15,8 +15,8 @@ export const PIECES: Record<PieceType, { name: string; blurb: string; weight: nu
   elbow: { name: 'Elbow', blurb: 'Turns a corner. Fits one gun.', weight: 22, slots: 1 },
   fork: { name: 'Fork', blurb: 'Splits your line in two. Fits one gun.', weight: 13, slots: 1 },
   deck: { name: 'Deck', blurb: 'A square platform. Fits two guns.', weight: 17, slots: 2 },
-  draw: { name: 'Drawbridge', blurb: 'Click it later to lift it. Stops fire and enemy spans.', weight: 7, slots: 0 },
-  iron: { name: 'Iron', blurb: 'Rare. It never burns.', weight: 7, slots: 1 },
+  draw: { name: 'Drawbridge', blurb: 'Click it later to lift it. Stops fire and enemy spans.', weight: 5, slots: 0 },
+  iron: { name: 'Iron', blurb: 'Rare. It never burns.', weight: 1.5, slots: 1 },
 };
 
 export interface BuildRule {
@@ -65,37 +65,35 @@ export const BUILDS: Record<BuildType, BuildRule> = {
 export interface CompanyRule {
   name: string; leader: string; blurb: string; color: number;
   ironWeight: number; ironSlots: number; pitchBurn: number;
-  layTime: number; // share of the usual time to lay a span
-  plank: number; // and of the usual strength of a wooden plank
+  plank: number; // share of the usual strength of a wooden plank
 }
 
 export const COMPANIES: Record<CompanyId, CompanyRule> = {
   ironwrights: {
     name: 'The Ironwrights', leader: 'Dame Ottoline Grist', color: 0x1f63a8,
     blurb: 'Slow and hard to shift. Dealt iron twice as often, and theirs holds two guns.',
-    ironWeight: 2, ironSlots: 2, pitchBurn: 0, layTime: 1, plank: 1,
+    ironWeight: 2, ironSlots: 2, pitchBurn: 0, plank: 1,
   },
   tallow: {
     name: 'The Tallow Company', leader: 'Big Tam Carrow', color: 0xb5281c,
     blurb: 'They would burn their own bridge to win. Their pitch keeps burning, even on iron.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 8, layTime: 1, plank: 1,
+    ironWeight: 1, ironSlots: 1, pitchBurn: 8, plank: 1,
   },
   kitehands: {
     name: 'The Kitehands', leader: 'Hob Featherstone', color: 0xd09a22,
-    blurb: 'Light and quick. Their spans go down faster but are thinner, and their kites drop bombs behind the line until a string is cut.',
-    ironWeight: 1, ironSlots: 1, pitchBurn: 0, layTime: 0.9, plank: 0.7,
+    blurb: 'Light and daring. Their planks are thinner, but their kites drop bombs behind the line until a string is cut.',
+    ironWeight: 1, ironSlots: 1, pitchBurn: 0, plank: 0.85,
   },
 };
 
 export const LAY = {
   cost: 1,
-  perTile: 1, // seconds for each tile of a span to go down
-  handSize: 3,
-  discardCost: 1,
+  handSize: 9, // one for each number on the number pad
+  cycle: 5, // seconds before the whole hand is dealt afresh, or sooner if it is used up
 };
 
 /** `flat` is the share of a flat shot's damage that planks take: guns are for guns, fire is for bridges. */
-export const TILE = { plank: 40, iron: 140, flat: 0.6 };
+export const TILE = { plank: 80, iron: 280, flat: 0.6 };
 
 export const FIRE = {
   spread: 3, // a burning plank lights its neighbours this often

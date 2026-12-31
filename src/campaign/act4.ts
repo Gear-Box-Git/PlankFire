@@ -98,7 +98,7 @@ export const ACT4: Mission[] = [
     goals: [
       {
         id: 'hold', text: 'Hold the middle wreck', count: s => `${clock(HOLD - (s.memory.n.mine ?? 0))}${standing(s)}`, done: s => (s.memory.n.mine ?? 0) >= HOLD,
-        lesson: 'You hold it while you have a gun on the island, a bridge to it, and no rival gun is there. A cut bridge or a rival gun stops the clock, but never turns it back. Lightning only burns wood: swap a piece until you draw iron.',
+        lesson: 'You hold it while you have a gun on the island, a bridge to it, and no rival gun is there. A cut bridge or a rival gun stops the clock, but never turns it back. Lightning only burns wood: watch your nine pieces for iron.',
         point: s => (holder(s) === s.me ? null : { cell: s.cell(18, 20) }),
       },
       { id: 'deny', text: 'Do not let the Kitehands hold it as long', count: s => clock(HOLD - (s.memory.n.theirs ?? 0)), done: s => (s.memory.n.mine ?? 0) >= HOLD },

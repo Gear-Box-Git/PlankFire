@@ -21,7 +21,7 @@ function run(w: World, seconds: number): SimEvent[] {
 function planks(w: World, owner: number, cells: number[]) {
   const id = w.state.nextId++;
   w.state.pieces[id] = { id, type: 'iron', owner, cells, slots: 99, raised: false };
-  for (const c of cells) w.state.tiles[c] = { iron: true, owner, piece: id, hp: TILE.iron, liveAt: 0, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
+  for (const c of cells) w.state.tiles[c] = { iron: true, owner, piece: id, hp: TILE.iron, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
   w.refresh();
 }
 function put(w: World, owner: number, type: BuildType, cell: number) {

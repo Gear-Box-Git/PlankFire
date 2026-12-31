@@ -24,4 +24,3 @@ export const BUILD_ICONS: Record<BuildType, string> = {
 
 export const AXE = svg('<path d="M26 48L50 10" stroke="#c98f4c" stroke-width="6"/><path d="M40 6Q64 8 62 32Q52 22 38 24Z" fill="#aab4c2"/>');
 export const TORCH = svg('<path d="M40 50V28" stroke="#c98f4c" stroke-width="7"/><path d="M40 2Q56 16 48 28H32Q24 16 40 2Z" fill="#ffb11e"/><path d="M40 12Q46 20 43 27H37Q34 20 40 12Z" fill="#fff3a0"/>');
-export const SWAP = `<svg viewBox="0 0 20 40" style="width:18px;height:34px" aria-hidden="true"><path d="M4 14A7 7 0 0 1 17 16M16 26A7 7 0 0 1 3 24" stroke="#ffd98c" stroke-width="2.5" fill="none"/><path d="M17 9V17H10M3 31V23H10" stroke="#ffd98c" stroke-width="2.5" fill="none"/></svg>`;

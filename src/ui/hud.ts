@@ -1,9 +1,9 @@
 import { keyText, label, type Action } from '../game/keys';
-import { BUILDS, COMPANIES, PIECES, TICKS, type BuildType } from '../sim/rules';
+import { BUILDS, COMPANIES, LAY, TICKS, secs, type BuildType } from '../sim/rules';
 import type { World } from '../sim/world';
 import { panelColor } from '../game/livery';
 import { escapeHtml, type Side } from '../game/sides';
-import { AXE, BUILD_ICONS, PIECE_ICONS, SWAP, TORCH } from './icons';
+import { AXE, BUILD_ICONS, PIECE_ICONS, TORCH } from './icons';
 
 export type Tool = { kind: 'piece'; slot: number } | { kind: 'build'; type: BuildType } | { kind: 'axe' } | { kind: 'torch' } | null;
 
@@ -21,7 +21,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html
 
 export interface HudActions {
   pick(tool: Tool): void;
-  discard(slot: number): void;
   pause(): void;
   speed(): void;
   /** Look at a player's hall. */
@@ -43,6 +42,7 @@ export class Hud {
   private tip = el('div', 'panel tip');
   private news = el('div', 'news');
   private pieces: HTMLButtonElement[] = [];
+  private fresh = el('i');
   private builds = new Map<BuildType, HTMLButtonElement>();
   private tools: Record<'axe' | 'torch', HTMLButtonElement>;
   private fast: HTMLButtonElement;
@@ -69,28 +69,26 @@ export class Hud {
       this.gives.set(i, b);
     });
 
-    const tray = el('div', 'panel tray');
-    const card = (tool: Exclude<Tool, null>, label: string, html: string, cls = 'card') => {
+    const tray = el('div', 'tray'), pad = el('div', 'panel pad'), bar = el('div', 'panel works');
+    const card = (tool: Exclude<Tool, null>, label: string, html: string, cls = 'card', to = bar) => {
       const b = el('button', cls, html);
       b.setAttribute('aria-label', label);
       b.onclick = () => { act.pick(tool); b.blur(); };
       b.onmouseenter = () => (this.hovered = tool);
       b.onmouseleave = () => (this.hovered = null);
-      tray.append(b);
+      to.append(b);
       return b;
     };
-    for (let slot = 0; slot < 3; slot++) {
-      this.pieces.push(card({ kind: 'piece', slot }, `Span ${slot + 1}`, ''));
-      const swap = el('button', 'card swap', SWAP);
-      swap.title = 'Throw this piece away and draw another (1 timber)';
-      swap.setAttribute('aria-label', `Swap span ${slot + 1} for 1 timber`);
-      swap.onclick = () => { act.discard(slot); swap.blur(); };
-      tray.append(swap);
-    }
-    tray.append(el('div', 'gap'));
+    // Laid out as on a number pad, with 7 8 9 on top.
+    const timer = el('div', 'fresh', '<span>Numpad</span>');
+    timer.title = `A fresh ${LAY.handSize} every ${LAY.cycle} seconds, or as soon as these are used up. Without a number pad, hold Shift and press 1 to 9.`;
+    timer.append(this.fresh);
+    pad.append(timer);
+    for (const slot of [6, 7, 8, 3, 4, 5, 0, 1, 2]) this.pieces[slot] = card({ kind: 'piece', slot }, `Span ${slot + 1}`, '', 'card span', pad);
+    tray.append(pad, bar);
     BUILD_ORDER.forEach((type, i) =>
       this.builds.set(type, card({ kind: 'build', type }, BUILDS[type].name, `<em data-key="build${i + 1}">${keyText(`build${i + 1}` as Action)}</em><u>${BUILDS[type].cost}</u>${BUILD_ICONS[type]}<span>${BUILDS[type].name}</span>`)));
-    tray.append(el('div', 'gap'));
+    bar.append(el('div', 'gap'));
     this.tools = {
       axe: card({ kind: 'axe' }, 'Axe', `<em data-key="axe">${keyText('axe')}</em>${AXE}<span>Axe</span>`, 'card tool'),
       torch: card({ kind: 'torch' }, 'Torch', `<em data-key="torch">${keyText('torch')}</em>${TORCH}<span>Torch</span>`, 'card tool'),
@@ -143,9 +141,9 @@ export class Hud {
     const coming = s.trundlers.filter(t => t.owner === me && t.load > 0).length;
     this.set(this.timber.querySelector('b')!, String(p.timber));
     this.set(this.timber.querySelector('small')!, coming ? `<br>${coming} load${coming > 1 ? 's' : ''} coming` : '');
-    const secs = Math.floor(s.tick / TICKS), min = secs / 60;
+    const time = Math.floor(s.tick / TICKS), min = time / 60;
     const phase = s.tick >= w.emberAt ? 'Embers on the halls' : w.dry ? 'Dry wind' : min < 3 ? 'Reach' : min < 7 ? 'Dig in' : 'Push';
-    this.set(this.clock.querySelector('b')!, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
+    this.set(this.clock.querySelector('b')!, `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`);
     this.set(this.clock.querySelector('span')!, paused ? 'Paused' : phase);
     this.clock.classList.toggle('dry', w.dry);
     for (const q of s.players) {
@@ -158,12 +156,13 @@ export class Hud {
       if (give) { give.hidden = !q.alive || !p.alive || w.hostile(q.id, p.id); give.classList.toggle('poor', p.timber < GIFT); }
     }
     this.pieces.forEach((b, i) => {
-      const piece = p.hand[i].piece;
-      this.set(b, piece ? `<em>${keyText(`span${i + 1}` as Action)}</em>${PIECE_ICONS[piece]}<span>${PIECES[piece].name}</span>` : '');
-      b.classList.toggle('wait', !piece);
+      const piece = p.hand[i];
+      this.set(b, piece ? `<em>${keyText(`span${i + 1}` as Action).replace('Numpad ', '')}</em>${PIECE_ICONS[piece]}` : '');
+      b.classList.toggle('used', !piece);
       b.classList.toggle('on', tool?.kind === 'piece' && tool.slot === i);
-      b.classList.toggle('poor', p.timber < 1);
+      b.classList.toggle('poor', p.timber < LAY.cost);
     });
+    this.fresh.style.width = `${Math.max(0, (p.dealAt - s.tick) / secs(LAY.cycle)) * 100}%`;
     for (const [type, b] of this.builds) {
       b.classList.toggle('on', tool?.kind === 'build' && tool.type === type);
       b.classList.toggle('poor', p.timber < BUILDS[type].cost);

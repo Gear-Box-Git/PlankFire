@@ -22,7 +22,7 @@ const run = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICKS
 function planks(w: World, owner: number, cells: number[], iron = false) {
   const id = w.state.nextId++;
   w.state.pieces[id] = { id, type: iron ? 'iron' : 'straight', owner, cells, slots: 99, raised: false };
-  for (const c of cells) w.state.tiles[c] = { iron, owner, piece: id, hp: iron ? TILE.iron : TILE.plank, liveAt: 0, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
+  for (const c of cells) w.state.tiles[c] = { iron, owner, piece: id, hp: iron ? TILE.iron : TILE.plank, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
   w.refresh();
 }
 const row = (w: World, x: number, z: number, n: number) => Array.from({ length: n }, (_, i) => at(w, x + i, z));
@@ -49,16 +49,41 @@ describe('maps', () => {
 });
 
 describe('laying spans', () => {
-  it('starts at your network, costs timber, and deals another piece', () => {
+  it('starts at your network, costs timber, and stands at once', () => {
     const w = arena(), x = shore(w, 25), p = w.state.players[0];
-    expect(w.issue(0, { do: 'lay', slot: 0, variant: 0, cell: at(w, x + 3, 25) })).toBe(false);
-    expect(w.issue(0, { do: 'lay', slot: 0, variant: 0, cell: at(w, x, 25) })).toBe(true);
+    p.hand[0] = 'straight';
+    expect(w.issue(0, { do: 'lay', slot: 0, piece: 'straight', variant: 0, cell: at(w, x + 3, 25) })).toBe(false);
+    expect(w.issue(0, { do: 'lay', slot: 0, piece: 'straight', variant: 0, cell: at(w, x, 25) })).toBe(true);
     expect(p.timber).toBe(200 - LAY.cost);
-    expect(p.hand[0].piece).toBe(null);
-    expect(w.supply[0][at(w, x, 25)]).toBe(0); // still going down
-    run(w, LAY.perTile * 4 + 0.1);
+    expect(p.hand[0]).toBe(null);
     expect(w.supply[0][at(w, x + 3, 25)]).toBe(1);
-    expect(p.hand[0].piece).not.toBe(null);
+    expect(w.issue(0, { do: 'build', type: 'swivel', cell: at(w, x + 3, 25), dir: 0 })).toBe(true);
+  });
+  it('offers nine pieces, and nine new ones every five seconds or once they are used up', () => {
+    const w = arena(), p = w.state.players[0];
+    expect(p.hand.length).toBe(9);
+    p.hand[4] = null;
+    run(w, LAY.cycle - 0.1);
+    expect(p.hand[4]).toBe(null);
+    run(w, 0.1);
+    expect(p.hand.every(h => h)).toBe(true);
+    run(w, 2);
+    p.hand.fill(null);
+    w.step();
+    expect(p.hand.every(h => h)).toBe(true);
+    const next = p.dealAt;
+    expect(next).toBe(w.state.tick + secs(LAY.cycle)); // the five seconds start again
+  });
+  it('always has a straight to go on with', () => {
+    const w = arena(), p = w.state.players[0];
+    for (let i = 0; i < 200; i++) { p.hand.fill(null); w.step(); expect(p.hand[0]).toBe('straight'); }
+  });
+  it('lays the piece that was asked for even if the hand has changed since, or nothing', () => {
+    const w = arena(), x = shore(w, 25), p = w.state.players[0];
+    p.hand = [null, 'deck', 'elbow', 'straight', null, null, null, null, null];
+    expect(w.issue(0, { do: 'lay', slot: 1, piece: 'fork', variant: 0, cell: at(w, x, 25) })).toBe(false);
+    expect(w.issue(0, { do: 'lay', slot: 1, piece: 'straight', variant: 0, cell: at(w, x, 25) })).toBe(true);
+    expect(p.hand.slice(0, 4)).toEqual([null, 'deck', 'elbow', null]);
   });
   it('rests on planks already there, so short gaps can be closed', () => {
     const w = arena(), x = shore(w, 25);
@@ -97,8 +122,8 @@ describe('fire', () => {
   });
   it('stops at a lifted drawbridge', () => {
     const w = arena(), x = shore(w, 25), p = w.state.players[0];
-    p.hand[0].piece = 'draw';
-    w.issue(0, { do: 'lay', slot: 0, variant: 0, cell: at(w, x, 25) });
+    p.hand[0] = 'draw';
+    w.issue(0, { do: 'lay', slot: 0, piece: 'draw', variant: 0, cell: at(w, x, 25) });
     run(w, 5);
     planks(w, 0, row(w, x + 4, 25, 3));
     expect(w.issue(0, { do: 'lift', cell: at(w, x + 1, 25) })).toBe(true);
@@ -207,10 +232,10 @@ describe('things a review once found', () => {
     expect(w.issue(0, { do: 'build', type: 'pump', cell: at(w, x + 3, 25), dir: 0 })).toBe(false); // cut off, at once
   });
   it('a drawbridge resting on planks still lifts in its middle, or cannot be laid', () => {
-    const w = arena(), x = shore(w, 25), hand = w.state.players[0].hand[0];
+    const w = arena(), x = shore(w, 25), hand = w.state.players[0].hand;
     planks(w, 0, [at(w, x + 1, 25)]);
-    hand.piece = 'draw';
-    expect(w.issue(0, { do: 'lay', slot: 0, variant: 0, cell: at(w, x, 25) })).toBe(true);
+    hand[0] = 'draw';
+    expect(w.issue(0, { do: 'lay', slot: 0, piece: 'draw', variant: 0, cell: at(w, x, 25) })).toBe(true);
     expect(row(w, x, 25, 4).map(c => w.state.tiles[c]!.lifts)).toEqual([false, false, true, false]);
     const v = arena();
     planks(v, 0, [at(v, x + 1, 25), at(v, x + 2, 25)]);
@@ -270,8 +295,8 @@ describe('whole matches', () => {
   it('refuse nonsense orders without harm', () => {
     const w = arena(), before = fingerprint(w.state);
     for (const cmd of [
-      { do: 'lay', slot: 9, variant: 0, cell: 5 }, { do: 'lay', slot: 0, variant: 99, cell: 5 }, { do: 'build', type: 'toString', cell: 5, dir: 0 },
-      { do: 'axe', cell: -1 }, { do: 'axe', cell: 1.5 }, { do: 'torch', cell: 1e9 }, { do: 'lift', cell: 3 }, { do: 'discard', slot: -1 }, { do: 'win' }, null, { do: 'lay', slot: 0, variant: 'length', cell: 700 },
+      { do: 'lay', slot: 9, piece: 'boat', variant: 0, cell: 5 }, { do: 'lay', slot: 0, variant: 0, cell: 5 }, { do: 'lay', slot: 0, piece: null, variant: 0, cell: 5 }, { do: 'lay', slot: 0, piece: 'straight', variant: 99, cell: 5 }, { do: 'build', type: 'toString', cell: 5, dir: 0 },
+      { do: 'axe', cell: -1 }, { do: 'axe', cell: 1.5 }, { do: 'torch', cell: 1e9 }, { do: 'lift', cell: 3 }, { do: 'discard', slot: 0 }, { do: 'win' }, null, { do: 'lay', slot: 0, piece: 'straight', variant: 'length', cell: 700 },
     ]) expect(w.issue(0, cmd as never)).toBe(false);
     expect(fingerprint(w.state)).toBe(before);
   });

@@ -34,14 +34,14 @@ const shore = await get(() => {
     if (w.supply[0][c - 1] && w.state.map.ground[c] < 0) return c;
   }
 });
-await page.keyboard.press('1');
+await page.keyboard.press('Numpad1');
 await page.mouse.move(...await spot(shore));
 await run(0.1);
 await page.screenshot({ path: 'playtest-out/hand-ghost.png' });
 await page.mouse.down(); await page.mouse.up();
 check('a click lays a span', await get(() => plankfire.battle.world.state.players[0].stats.laid) === 1);
 await run(6);
-await page.keyboard.press('4');
+await page.keyboard.press('1');
 await page.mouse.move(...await spot(shore + 2));
 await run(0.1);
 await page.screenshot({ path: 'playtest-out/hand-gun.png' });

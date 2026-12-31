@@ -245,7 +245,7 @@ export class BattleView {
       else if (e.e === 'fall') this.fx.fall(x, z, e.iron);
       else if (e.e === 'douse') this.fx.water(this.w.x(e.from) + 0.4, 0.8, this.w.z(e.from), x, z);
       else if (e.e === 'splat') this.fx.splinters(x, 0.2, z, 4);
-      else if (e.e === 'lay') this.fx.splinters(this.w.x(e.cells[0]), 0.1, this.w.z(e.cells[0]), 2, e.iron);
+      else if (e.e === 'lay') for (const c of e.cells) this.fx.splinters(this.w.x(c), 0.1, this.w.z(c), 2, e.iron);
       else if (e.e === 'hallhit') {
         const h = s.map.halls[e.player];
         const c = h.cells[Math.floor(Math.random() * h.cells.length)];
@@ -363,12 +363,8 @@ export class BattleView {
       const char = t.fire < 0 || t.iron ? 0 : Math.min(3, 1 + Math.floor((t.fire / secs(FIRE.burn)) * 3)); // planks blacken as they burn
       const obj = this.show(this.tiles, cell, `${company} ${t.iron} ${open} ${alongZ} ${t.piece} ${char}`, () =>
         tileModel({ company, iron: t.iron, alongZ, open, variant: deck ? piece.cells.indexOf(cell) + 1 : cell % 4, deck, lifts: t.lifts, char }));
-      // Planks swing up into place as they are laid.
-      const wait = (t.liveAt - now) / TICKS;
-      obj.visible = wait < 1;
-      obj.position.y = wait > 0 ? -wait * wait * 1.2 : 0;
+      obj.position.y = 0;
       obj.rotation.set(0, 0, 0);
-      if (wait > 0 && obj.visible) obj.rotation[alongZ ? 'x' : 'z'] = wait * 0.8;
       if (t.lifts && piece) {
         const up = piece.raised ? 1 : 0;
         const k = obj.userData.up = THREE.MathUtils.lerp(obj.userData.up ?? up, up, 0.15);

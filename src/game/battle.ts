@@ -3,7 +3,7 @@ import { missionById } from '../campaign/missions';
 import { Story } from '../campaign/story';
 import type { Sound } from '../audio/sound';
 import { BattleView, type Ghost } from '../render/view';
-import { BUILDS, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle } from '../sim/rules';
+import { BUILDS, ECONOMY, KITE, LAY, PIECES, TICKS, secs, type BuildType, type CompanyId, type MapStyle, type PieceType } from '../sim/rules';
 import type { Command, Dir, GameMap, Limits, Twist } from '../sim/state';
 import { World } from '../sim/world';
 import { BUILD_ORDER, el, GIFT, Hud, type Tool } from '../ui/hud';
@@ -77,6 +77,8 @@ export class Battle {
   private captains: Captain[];
   private lag = 0;
   private hover = -1;
+  /** The kind of span in hand, while `tool` is a piece. */
+  private piece: PieceType | null = null;
   private dir: Dir | null = null;
   /** The way round the player last chose for each piece, kept wherever it still fits. */
   private ways = new Map<string, number>();
@@ -117,7 +119,6 @@ export class Battle {
       give: to => { this.order({ do: 'give', to, amount: GIFT }, `You need ${GIFT} timber to give`); },
       visit: p => this.visit(p),
       pick: t => { this.choose(t); sound.pick(); },
-      discard: slot => this.order({ do: 'discard', slot }, this.world.state.players[this.me].hand[slot].piece ? 'Swapping a piece costs 1 timber' : 'The next piece is on its way'),
       pause: onPause,
       speed: () => (this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1),
     });
@@ -151,9 +152,26 @@ export class Battle {
   dispose() { this.off.abort(); this.hud.root.remove(); this.view.setGhost(null, null); }
 
   choose(t: Tool) {
+    this.dir = null;
+    if (t?.kind === 'piece') {
+      // Never put away by its own key: a fresh hand may have moved it under that key a moment ago.
+      const piece = this.hand[t.slot];
+      if (!piece) return;
+      this.piece = piece;
+      this.tool = t;
+      return;
+    }
     const same = JSON.stringify(t) === JSON.stringify(this.tool);
     this.tool = same ? null : t;
-    this.dir = null;
+  }
+
+  private get hand() { return this.world.state.players[this.me].hand; }
+
+  /** Hold on to the same kind of piece when the hand changes, or put it away if there is none: never swap it under the pointer. */
+  private follow() {
+    if (this.tool?.kind !== 'piece' || this.hand[this.tool.slot] === this.piece) return;
+    const slot = this.piece ? this.hand.indexOf(this.piece) : -1;
+    this.tool = slot < 0 ? null : { kind: 'piece', slot };
   }
 
   private order(cmd: Command, why = ''): boolean {
@@ -218,7 +236,7 @@ export class Battle {
   private rotate(by: number) {
     if (this.tool?.kind === 'build') this.dir = (((this.dir ?? guessDir(this.world, this.me, this.tool.type, Math.max(0, this.hover))) + by + 4) % 4) as Dir;
     else if (this.tool?.kind === 'piece' && this.fit) {
-      const piece = this.world.state.players[this.me].hand[this.tool.slot].piece!;
+      const piece = this.piece!;
       const ways = [...new Set(this.choices.map(f => f.variant))];
       this.ways.set(piece, ways[(ways.indexOf(this.fit.variant) + by + ways.length) % ways.length]);
     }
@@ -233,14 +251,13 @@ export class Battle {
     if (!t) {
       const tile = w.state.tiles[cell];
       if (tile && !w.hostile(tile.owner, this.me) && w.state.pieces[tile.piece]?.type === 'draw')
-        this.order({ do: 'lift', cell }, w.state.pieces[tile.piece].cells.some(k => (w.state.tiles[k]?.liveAt ?? 0) > w.state.tick) ? 'Still being laid' : 'It cannot move now');
+        this.order({ do: 'lift', cell }, 'It cannot move now');
       return;
     }
     if (t.kind === 'piece') {
-      const piece = w.state.players[this.me].hand[t.slot].piece;
-      if (!piece) return;
+      const piece = this.piece!;
       if (!this.fit) { this.sound.refuse(); this.hud.say('A span must start beside your island or bridge, over open sky'); return; }
-      if (this.order({ do: 'lay', slot: t.slot, variant: this.fit.variant, cell: this.fit.cell }, 'A span costs 1 timber')) this.ways.set(piece, this.fit.variant);
+      if (this.order({ do: 'lay', slot: t.slot, piece, variant: this.fit.variant, cell: this.fit.cell }, w.state.players[this.me].timber < LAY.cost ? 'A span costs 1 timber' : 'That span cannot go there now')) this.ways.set(piece, this.fit.variant);
     } else if (t.kind === 'build') {
       const why = w.whyNotBuild(this.me, t.type, cell);
       if (why) { this.sound.refuse(); this.hud.say(why); return; }
@@ -255,10 +272,11 @@ export class Battle {
     const r = this.canvas.getBoundingClientRect(), w = this.world;
     this.hover = this.pointer.inside ? this.view.pick((this.pointer.x - r.left) / r.width, (this.pointer.y - r.top) / r.height) : -1;
     this.fit = null;
+    this.follow();
     let ghost: Ghost | null = null, marks: { cells: number[]; color: number } | null = null;
     const t = this.tool, c = this.hover;
     if (t?.kind === 'piece' && c >= 0) {
-      const piece = w.state.players[this.me].hand[t.slot].piece;
+      const piece = this.piece;
       const all = piece ? fits(w, this.me, piece, c) : [];
       if (all.length) {
         this.choices = all;
@@ -284,7 +302,7 @@ export class Battle {
   private describe() {
     const w = this.world, t = this.hud.hovered ?? this.tool, c = this.hover;
     if (t?.kind === 'piece') {
-      const p = w.state.players[this.me].hand[t.slot].piece;
+      const p = this.hand[t.slot];
       return p ? `<b>${PIECES[p].name}</b>${PIECES[p].blurb} Costs 1 timber. ${kbd('turn')} turns it.` : null;
     }
     if (t?.kind === 'build') {

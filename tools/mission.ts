@@ -40,7 +40,7 @@ for (const m of id === 'all' ? MISSIONS : [missionById(id)]) {
     const marks: string[] = [];
     while (w.state.winner < 0 && w.state.tick < 25 * 60 * 20) {
       for (const c of caps) for (const cmd of c.think(w)) w.issue(c.player, cmd);
-      if (walker && w.state.tick % think === 0 && !Object.values(w.state.pieces).some(p => p.owner === 0 && p.cells.some(c => (w.state.tiles[c]?.liveAt ?? 0) > w.state.tick))) {
+      if (walker && w.state.tick % think === 0) {
         const cmd = toward(w, 0, story.current!.point!(story.stage)!.cell!);
         if (cmd) w.issue(0, cmd);
       }

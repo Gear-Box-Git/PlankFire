@@ -36,7 +36,6 @@ export interface Tile {
   owner: number;
   piece: number;
   hp: number;
-  liveAt: number; // tick at which this tile finishes being laid
   fire: number; // ticks it has been burning, or -1
   fuel: number; // pitch: ticks of fire left on iron
   wetUntil: number;
@@ -96,8 +95,6 @@ export interface Kite {
   timer: number;
 }
 
-export interface HandSlot { piece: PieceType | null; dealAt: number }
-
 /** What is different for one player in this match. Missions use it; everyone else plays by the usual rules. */
 export interface Limits {
   pieces?: Partial<Record<PieceType, number>>; // times the usual chance of being dealt each piece; 0 is never
@@ -122,7 +119,8 @@ export interface Player {
   hall: number;
   full: number; // the hall's strength at the start
   alive: boolean;
-  hand: HandSlot[];
+  hand: (PieceType | null)[]; // null once used
+  dealAt: number; // tick of the next fresh hand, unless this one is used up first
   spawnAt: number;
   limits: Limits;
   camps: number[]; // cells on islands that serve as well as the hall for supply and for timber
@@ -148,8 +146,8 @@ export interface State {
 }
 
 export type Command =
-  | { do: 'lay'; slot: number; variant: number; cell: number }
-  | { do: 'discard'; slot: number }
+  /** `piece` is what the player saw in the slot. If the hand has changed since, another of the same will do, but never a different one. */
+  | { do: 'lay'; slot: number; piece: PieceType; variant: number; cell: number }
   | { do: 'build'; type: BuildType; cell: number; dir: Dir }
   | { do: 'axe'; cell: number } // pull down a build, or cut a tile
   | { do: 'torch'; cell: number } // set your own plank alight
