@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Captain } from '../src/ai/captain';
 import * as store from '../src/game/saves';
-import { actionFor, bind, keyFor } from '../src/game/keys';
+import { ACTIONS, actionFor, bind, keyFor, untangle } from '../src/game/keys';
 import { FRESH, readSettings, settings } from '../src/game/settings';
 import { World, fingerprint } from '../src/sim/world';
 
@@ -98,7 +98,21 @@ describe('keys', () => {
     expect([keyFor('torch'), keyFor('axe')]).toEqual(['q', 't']);
     for (const k of ['escape', 'space', 'arrowup', 'f11', 'shift']) expect(bind('axe', k)).toBe(false);
     settings.keys = {};
-    expect(actionFor({ key: '&', code: 'Digit1' })).toBe('span1'); // a French keyboard
+    expect(actionFor({ key: '&', code: 'Digit1' })).toBe('build1'); // a French keyboard
+  });
+  it('tell the number pad from the top row, whatever Num Lock says, and Shift stands in for it', () => {
+    settings.keys = {};
+    expect(actionFor({ key: '5', code: 'Numpad5' })).toBe('span5');
+    expect(actionFor({ key: 'End', code: 'Numpad1' })).toBe('span1');
+    expect(actionFor({ key: '(', code: 'Digit9', shiftKey: true })).toBe('span9');
+    expect(actionFor({ key: '2', code: 'Digit2' })).toBe('build2');
+  });
+  it('kept from an earlier version never leave two actions on one key', () => {
+    settings.keys = { span1: '4', build1: '1', axe: '4', build2: 'x' };
+    untangle();
+    const all = (Object.keys(ACTIONS) as (keyof typeof ACTIONS)[]).map(keyFor);
+    expect(new Set(all).size).toBe(all.length);
+    settings.keys = {};
   });
 });
 

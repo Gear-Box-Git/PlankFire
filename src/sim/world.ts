@@ -49,7 +49,7 @@ export class World {
     const alone = () => { let t = 0; while (taken.has(t)) t++; taken.add(t); return t; };
     const players: Player[] = setup.players.map((p, id) => ({
       id, team: p.team ?? alone(), company: p.company, ...(p.color !== undefined && { color: p.color }), timber: p.timber ?? ECONOMY.start, hall: p.hall ?? HALL.hp, full: p.hall ?? HALL.hp, alive: true,
-      hand: Array.from({ length: LAY.handSize }, () => ({ piece: null, dealAt: 0 })),
+      hand: [], dealAt: 0,
       spawnAt: 0, limits: structuredClone(p.limits ?? {}), camps: [],
       stats: { laid: 0, built: 0, hauled: 0, lost: 0, burnt: 0 },
     }));
@@ -59,10 +59,7 @@ export class World {
       pieces: {}, trundlers: [], shots: [], kites: [], winner: -1,
     };
     const w = new World(state);
-    for (const p of players) {
-      for (const slot of p.hand) slot.piece = w.deal(p);
-      if (p.limits.pieces?.straight !== 0) p.hand[0].piece = 'straight'; // nobody opens with nothing but corners
-    }
+    for (const p of players) w.deal(p);
     return w;
   }
 
@@ -97,10 +94,10 @@ export class World {
   get emberAt() { return secs(this.state.twist.emberAt ?? WIND.emberAt); }
   get dry() { return this.state.tick >= this.dryAt; }
 
-  /** A finished tile that is down flat, or null. */
+  /** A tile that is down flat, or null. */
   tile(cell: number): Tile | null {
     const t = this.state.tiles[cell];
-    return t && t.liveAt <= this.state.tick && !this.raised(t) ? t : null;
+    return t && !this.raised(t) ? t : null;
   }
 
   raised = (t: Tile) => t.lifts && this.state.pieces[t.piece].raised;
@@ -286,43 +283,31 @@ export class World {
   issue(player: number, cmd: Command): boolean {
     const s = this.state, p = s.players[player];
     if (!p?.alive || s.winner >= 0 || typeof cmd !== 'object' || !cmd) return false;
-    if ('slot' in cmd && !Number.isInteger(cmd.slot)) return false;
     if ('variant' in cmd && !Number.isInteger(cmd.variant)) return false;
     const cell = 'cell' in cmd ? cmd.cell : 0;
     if (!Number.isInteger(cell) || cell < 0 || cell >= s.tiles.length) return false;
 
     switch (cmd.do) {
       case 'lay': {
-        const slot = p.hand[cmd.slot];
-        if (!slot?.piece || p.timber < LAY.cost) return false;
-        const type = slot.piece;
+        const type = cmd.piece, slot = p.hand[cmd.slot] === type ? cmd.slot : p.hand.indexOf(type);
+        if (!type || slot < 0 || p.timber < LAY.cost) return false;
         const cells = this.canLay(player, type, cmd.variant, cell);
         if (!cells) return false;
         p.timber -= LAY.cost;
         p.stats.laid++;
         const iron = type === 'iron';
         const id = s.nextId++;
-        const perTile = LAY.perTile * COMPANIES[p.company].layTime;
         const slots = iron ? COMPANIES[p.company].ironSlots : PIECES[type].slots;
         const lifts = type === 'draw' ? this.lifting(VARIANTS.draw[cmd.variant].cells, this.x(cell), this.z(cell)) : [];
         s.pieces[id] = { id, type, owner: player, cells, slots, raised: false };
-        cells.forEach((c, i) => {
+        for (const c of cells)
           s.tiles[c] = {
             iron, owner: player, piece: id, hp: iron ? TILE.iron : TILE.plank * COMPANIES[p.company].plank,
-            liveAt: s.tick + secs(perTile * (i + 1)), fire: -1, fuel: 0, wetUntil: 0,
-            lifts: lifts.includes(c),
+            fire: -1, fuel: 0, wetUntil: 0, lifts: lifts.includes(c),
           };
-        });
-        slot.piece = null;
-        slot.dealAt = s.tick + secs(perTile * cells.length);
+        p.hand[slot] = null;
+        this.markStale();
         this.events.push({ e: 'lay', cells, owner: player, iron });
-        return true;
-      }
-      case 'discard': {
-        const slot = p.hand[cmd.slot];
-        if (!slot?.piece || p.timber < LAY.discardCost) return false;
-        p.timber -= LAY.discardCost;
-        slot.piece = this.deal(p, slot.piece);
         return true;
       }
       case 'build': {
@@ -345,7 +330,7 @@ export class World {
           return true;
         }
         const t = s.tiles[cell];
-        if (!t || t.owner !== player || t.liveAt > s.tick) return false;
+        if (!t || t.owner !== player) return false;
         this.dropTile(cell);
         return true;
       }
@@ -359,9 +344,9 @@ export class World {
       case 'lift': {
         const t = s.tiles[cell];
         const piece = t && s.pieces[t.piece];
-        if (!t || !piece || piece.type !== 'draw' || this.hostile(t.owner, player) || t.liveAt > s.tick) return false;
+        if (!t || !piece || piece.type !== 'draw' || this.hostile(t.owner, player)) return false;
         const span = piece.cells.filter(c => s.tiles[c]?.piece === piece.id && s.tiles[c]!.lifts);
-        if (!span.length || span.some(c => s.tiles[c]!.liveAt > s.tick || s.tiles[c]!.fire >= 0)) return false;
+        if (!span.length || span.some(c => s.tiles[c]!.fire >= 0)) return false;
         piece.raised = !piece.raised;
         this.markStale();
         this.events.push({ e: 'lift', cell, raised: piece.raised });
@@ -379,14 +364,15 @@ export class World {
     return false;
   }
 
-  /** Deal a piece, never the one just thrown away. */
-  private deal(p: Player, not?: PieceType): PieceType {
-    const weights = {} as Record<PieceType, number>;
-    for (const k of Object.keys(PIECES) as PieceType[])
+  /** Deal a whole fresh hand, sorted so that each kind keeps to much the same keys. */
+  private deal(p: Player) {
+    const kinds = Object.keys(PIECES) as PieceType[], weights = {} as Record<PieceType, number>;
+    for (const k of kinds)
       weights[k] = PIECES[k].weight * (k === 'iron' ? COMPANIES[p.company].ironWeight : 1) * (p.limits.pieces?.[k] ?? 1);
-    // Unless it is the only piece they are ever dealt.
-    if (not && Object.entries(weights).some(([k, v]) => k !== not && v > 0)) weights[not] = 0;
-    return weighted(this.state.rng, weights);
+    const hand = Array.from({ length: LAY.handSize }, () => weighted(this.state.rng, weights));
+    if (weights.straight > 0 && !hand.includes('straight')) hand[0] = 'straight'; // never nothing but corners
+    p.hand = hand.sort((a, b) => kinds.indexOf(a) - kinds.indexOf(b));
+    p.dealAt = this.state.tick + secs(LAY.cycle);
   }
 
   /** A tile breaks and falls, with everything on it. */
@@ -425,9 +411,8 @@ export class World {
       const share = Math.min(busy ? 1 : ECONOMY.idle, 1 - (1 - p.hall / p.full) * (1 - ECONOMY.plight));
       const trickle = secs((p.limits.trickle ?? ECONOMY.trickle) * share);
       if (trickle && s.tick % trickle === 0) p.timber++;
-      for (const h of p.hand) if (!h.piece && s.tick >= h.dealAt) h.piece = this.deal(p);
+      if (s.tick >= p.dealAt || p.hand.every(h => !h)) this.deal(p);
     }
-    for (const t of s.tiles) if (t && t.liveAt === s.tick) this.stale = true;
     for (const b of s.builds) if (b && b.readyAt === s.tick && b.type === 'magazine') this.stale = true;
     if (this.stale) this.refresh();
 

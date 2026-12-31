@@ -1,6 +1,6 @@
 import { VARIANTS } from '../sim/pieces';
 import { next } from '../sim/rng';
-import { BUILDS, COMPANIES, FIRE, LAY, secs, type BuildType, type CompanyId } from '../sim/rules';
+import { BUILDS, COMPANIES, FIRE, LAY, secs, type BuildType, type CompanyId, type PieceType } from '../sim/rules';
 import type { Build, Command, Dir } from '../sim/state';
 import type { World } from '../sim/world';
 import { kiteSites, stringWatch } from './kites';
@@ -79,10 +79,6 @@ export class Captain {
       return []; // worth saving for
     }
     if (lay && purse >= LAY.cost) return [lay.cmd];
-    if (!lay && purse > LAY.discardCost + 4) {
-      const slots = me.hand.map((h, i) => (h.piece ? i : -1)).filter(i => i >= 0);
-      if (slots.length) return [{ do: 'discard', slot: slots[Math.floor(next(this.memory.rng) * slots.length)] }];
-    }
     return [];
   }
 
@@ -449,24 +445,19 @@ export class Captain {
 
   private bestLay(w: World, look: Survey): { cmd: Command; score: number } | null {
     const s = w.state, team = look.team, me = s.players[this.player];
-    if (!me.hand.some(h => h.piece)) return null;
-    // Wait for spans still going down, unless rich: plans change when they land.
-    const laying = Object.values(s.pieces).some(p => p.owner === this.player && s.tiles[p.cells.at(-1)!]?.liveAt! > s.tick);
-    if (laying && me.timber < 12) return null;
-
     const { step, danger } = this.terrain(w, look);
     let best: { cmd: Command; score: number } | null = null;
     const net: number[] = [];
     for (const c of this.outward(w)) if (w.supply[team][c]) net.push(c);
     const frontier = [...new Set(net.flatMap(c => [0, 1, 2, 3].map(d => w.near(c, d))))]
       .filter(c => c >= 0 && s.map.ground[c] < 0 && !s.tiles[c]);
-    const options: { slot: number; variant: number; cell: number; cells: number[]; risk: number }[] = [];
-    me.hand.forEach((h, slot) => {
-      if (!h.piece || me.hand.findIndex(o => o.piece === h.piece) !== slot) return;
-      VARIANTS[h.piece].forEach((_, variant) => {
+    const options: { slot: number; piece: PieceType; variant: number; cell: number; cells: number[]; risk: number }[] = [];
+    me.hand.forEach((piece, slot) => {
+      if (!piece || me.hand.indexOf(piece) !== slot) return;
+      VARIANTS[piece].forEach((_, variant) => {
         for (const cell of frontier) {
-          const cells = w.canLay(this.player, h.piece!, variant, cell);
-          if (cells) options.push({ slot, variant, cell, cells, risk: cells.reduce((sum, c) => sum + danger[c], 0) });
+          const cells = w.canLay(this.player, piece, variant, cell);
+          if (cells) options.push({ slot, piece, variant, cell, cells, risk: cells.reduce((sum, c) => sum + danger[c], 0) });
         }
       });
     });
@@ -488,10 +479,9 @@ export class Captain {
         for (const c of o.cells) if (landing[c] < then) then = landing[c];
         const gain = now - then;
         if (gain < 0.9) continue;
-        const piece = me.hand[o.slot].piece;
-        const fit = piece === 'deck' && now < 14 ? 0.3 : piece === 'fork' ? 0.05 : 0;
+        const fit = o.piece === 'deck' && now < 14 ? 0.3 : o.piece === 'fork' ? 0.05 : 0;
         const score = pull * (gain / 4 + fit) - o.risk * 0.12 + this.jitter() * 0.3;
-        if (score > (best?.score ?? 0)) best = { cmd: { do: 'lay', slot: o.slot, variant: o.variant, cell: o.cell }, score };
+        if (score > (best?.score ?? 0)) best = { cmd: { do: 'lay', slot: o.slot, piece: o.piece, variant: o.variant, cell: o.cell }, score };
       }
     }
     return best;

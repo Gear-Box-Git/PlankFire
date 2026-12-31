@@ -46,8 +46,8 @@ try {
   for (let i = 0; i < 6; i++) {
     for (const p of [a, b]) await p.evaluate(() => {
       const g = plankfire.battle, w = g.world, s = w.state;
-      for (let slot = 0; slot < 3; slot++) for (let c = 0; c < s.tiles.length; c++) for (let v = 0; v < 8; v++)
-        if (s.players[g.me].hand[slot].piece && w.canLay(g.me, s.players[g.me].hand[slot].piece, v, c)?.length) { g.feed.order({ do: 'lay', slot, variant: v, cell: c }); return; }
+      for (let slot = 0; slot < 9; slot++) for (let c = 0; c < s.tiles.length; c++) for (let v = 0; v < 8; v++)
+        if (s.players[g.me].hand[slot] && w.canLay(g.me, s.players[g.me].hand[slot], v, c)?.length) { g.feed.order({ do: 'lay', slot, piece: s.players[g.me].hand[slot], variant: v, cell: c }); return; }
     });
     await a.waitForTimeout(2500);
   }

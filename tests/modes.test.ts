@@ -31,7 +31,7 @@ const four = (lineup: Lineup = 'pairs', style: MapStyle = 'isles') => World.crea
 function plank(w: World, owner: number, cell: number) {
   const id = w.state.nextId++;
   w.state.pieces[id] = { id, type: 'straight', owner, cells: [cell], slots: 9, raised: false };
-  w.state.tiles[cell] = { iron: false, owner, piece: id, hp: TILE.plank, liveAt: 0, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
+  w.state.tiles[cell] = { iron: false, owner, piece: id, hp: TILE.plank, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
   w.markStale();
 }
 function build(w: World, owner: number, type: BuildType, cell: number) {

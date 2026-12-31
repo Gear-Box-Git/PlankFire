@@ -20,4 +20,4 @@ for (let z = 0; z < map.size; z++) {
   }
   console.log(line.trimEnd());
 }
-console.log(players.map(p => JSON.stringify({ timber: p.timber, hall: p.hall, hand: p.hand.map(h => h.piece), lay: (caps[p.id] as any).bestLay(w), build: (caps[p.id] as any).bestBuild(w) })).join('\n'));
+console.log(players.map(p => JSON.stringify({ timber: p.timber, hall: p.hall, hand: p.hand, lay: (caps[p.id] as any).bestLay(w), build: (caps[p.id] as any).bestBuild(w) })).join('\n'));

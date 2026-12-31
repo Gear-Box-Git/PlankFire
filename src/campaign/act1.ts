@@ -25,12 +25,12 @@ export const ACT1: Mission[] = [
     goals: [
       {
         id: 'span', text: 'Lay a span', done: s => s.my.stats.laid > 0,
-        lesson: 'You always hold three pieces of bridge. Click the first one below, or press {span1}. Then click the sky beside your island, on the side where the shipwreck lies. {turn} turns a piece round.',
+        lesson: 'You always hold nine pieces of bridge, laid out like the number pad on a keyboard. Click the first one below, or press {span1}. Then click the sky beside your island, on the side where the shipwreck lies. {turn} turns a piece round.',
         point: s => ({ card: 'Span 1', cell: shore(s, 0, 15, 20) }),
       },
       {
         id: 'reach', text: 'Reach the shipwreck', done: s => s.reached(2),
-        lesson: 'Keep building until your bridge touches the island with the wreck. A span costs 1 timber. If no piece suits you, the small arrows beside it swap it for 1 timber. Drag the picture or use {up} {left} {down} {right} to look about.',
+        lesson: 'Keep building until your bridge touches the island with the wreck. A span costs 1 timber and is there at once. If no piece suits you, wait: a fresh nine comes every five seconds. Drag the picture or use {up} {left} {down} {right} to look about.',
         point: s => ({ card: 'Span 1', cell: shore(s, -1, 15, 20) }),
       },
       {
@@ -38,7 +38,7 @@ export const ACT1: Mission[] = [
         lesson: 'Your trundlers, the striped beetles, do this by themselves. Timber is your only money, and every wreck runs out in the end. {speed} makes time run faster.',
       },
       {
-        id: 'toward', text: 'Build toward the toll house', done: s => s.w.state.tiles.some((t, c) => t?.owner === s.me && t.liveAt <= s.w.state.tick && s.w.z(c) < 17),
+        id: 'toward', text: 'Build toward the toll house', done: s => s.w.state.tiles.some((t, c) => t?.owner === s.me && s.w.z(c) < 17),
         lesson: 'It is up and to the right of the wreck. One Swivel guards it, and it can hit anything within 4 tiles, so do not go all the way yet.',
         point: s => ({ card: 'Span 1', cell: shore(s, 2, 20, 12) }),
       },

@@ -9,11 +9,13 @@ The design page sets the rules, the feel and the look. This file records what it
 | What is a tile? | One bridge width. Maps are 35 x 35 tiles, with homes in opposite corners. | Makes ranges of 4 and 12 read well on screen. |
 | Piece shapes | Straight and Iron 4 tiles; Elbow 3+2; Fork 5, entered from an arm or the stem; Deck a 2x2 square with a one-tile lead; Drawbridge 4, of which the middle two lift. | Follows the drawings on the page. |
 | What do spans cost? | 1 timber each. | Timber is the only money, so ground has to cost some. |
-| How fast are they laid? | 1 second a tile. The next piece is dealt when the span is finished. | Gives a race in the opening and limits spam. |
+| How fast are they laid? | At once: a span can be walked on, built on and cut the moment it is placed. | At 1 second a tile, as it first was, waiting for bridges took far too long. Timber is now the only limit. |
+| Which pieces can I pick? | Nine, laid out and picked like a number pad. All nine are dealt afresh every 5 seconds, or as soon as they are used up. Each hand is sorted by kind and has at least one Straight. | Asked for by the owner after playing. Sorting keeps each kind near the same keys. |
+| What if the hand changes while I aim? | You keep the kind of piece you were holding. If the new hand has none, it is put away. An order names its piece, so a late one never lays something else. | A piece must never change under the pointer. |
 | Where can a span go? | It must start beside a bridge or island joined to your hall. It may not cover a rival's planks. Parts that come down on an island or your own planks rest there and are left out. | Without this, a gap of one tile could not be closed. |
 | What joins? | Tiles side by side join by themselves. Islands belong to nobody and carry supply for everyone. Nobody can use a rival's home island. | Simple to see. |
 | "Fits one gun" | Counts Swivels, Long Toms and Firepots. Palisades, Pumps and Magazines go on any free tile, one to a tile. An island away from home holds 4 guns a side; your own home has no limit. | A gun and its pump should fit on one span. Without the island limit the middle filled with a dozen guns, and the war left the bridges. |
-| Discarding | Costs 1 timber, and never deals the same piece back. | The page suggests it. |
+| Discarding | Gone. | A fresh hand every 5 seconds does the same for nothing. |
 | Being broke | The hall gives 1 timber every 4 seconds. It gives faster, down to 40% of that time, as the hall burns, and in 60% of the time while no trundler has work. | Nobody can be stuck with nothing to do, and a side that is losing can still fight back. Working a wreck always pays better than sitting still. |
 | Burning | A plank burns for 10 seconds, hurting what stands on it, and then falls. | Time to react and to lose a gun. |
 | Fighting fire | A doused plank will not catch again for 6 seconds. The Axe cuts any plank of yours at once. The Torch lights one. | Makes a long burn feel like your own mistake. |
@@ -44,7 +46,7 @@ The page says only that their kites drop small bombs behind the front line, that
 | Can Swivels be kept busy? | Yes. A Swivel with a rival gun in reach fights the gun and leaves strings alone. | Kites and guns together beat either alone. |
 | What do bombs do? | 10 damage and no fire. Any trundler within a tile is knocked down for 4 seconds and drops its load. | Fire belongs to the Tallow Company. When bombs killed trundlers, a kite in the first half minute starved the rival, and the Kitehands won 26 of 32 computer matches, many inside 5 minutes. |
 | Cut off | A post has 10 bombs left, like any gun's 10 shots. | One rule for everything. |
-| Light and quick | Their spans go down in nine tenths of the time, and their wooden planks have 70% of the usual strength. | Three quarters won too often: 21 of 26 computer matches, against 21 of 30. A slower post (6 seconds to build) and 10 damage a bomb then made it 15 of 24. |
+| Light and quick | Their wooden planks have 85% of the usual strength. They used to lay spans faster too, but now everybody's stand at once; 70% strength with nothing in return was too weak, and at 85% they split 32 computer matches with the Ironwrights 16 to 16. Before that: | Three quarters won too often: 21 of 26 computer matches, against 21 of 30. A slower post (6 seconds to build) and 10 damage a bomb then made it 15 of 24. |
 
 ## The campaign
 
@@ -75,6 +77,8 @@ The page gives the hero (Pim Underhay, hired by whoever is losing), four twists 
 |---|---|---|---|
 | Flat shots against planks | not given | 60% damage | At full damage Long Toms erased bridges, and whoever fired first won. At 40% walls of guns locked up. |
 | Hall damage a shot | not given | Swivel 0.2, Long Tom 2.4, Firepot 3, magazine blast 8 | At 1, 4 and 3, a rush won in 90 seconds, before roofs were damp. Now the damp roofs do that work, and guns can finish what they start. |
+| Plank and iron strength | not given | 80 and 280 | Doubled from 40 and 140: bridges broke too easily. At 120 and 400 matches grew more one-sided, and whoever led at a third won 88% instead of 72%. Fire still burns a plank through in 10 seconds. |
+| Chance of iron and drawbridges | not given | 1.5 and 5 in 92.5 | With nine to pick from every 5 seconds, iron at its old chance of 7 in 100 was nearly always on offer and fire stopped mattering. |
 | Palisade strength | not given | 75 | At 90 a wall for 1 timber outlasted a Long Tom for 5. |
 | Time between kite flights | not given | 8 seconds | With the thinner planks, brings the Kitehands level with the others. |
 
@@ -116,7 +120,8 @@ Patience with timber matters more than speed: teaching Fierce to wait for a good
 - **Before this work** (Ironwrights against Tallow, 40 matches): median 8 minutes, and whoever led a third of the way in won 88%.
 - **Ironwrights against themselves** (100 matches): median 15 minutes, middle half 10 to 18, and that figure is 74%.
 - **Between companies** (60 matches each): Ironwrights 34 to 26 Tallow (median 12.5 minutes), Ironwrights 29 to 31 Kitehands (10.7), Tallow 29 to 31 Kitehands (9.7). Chance alone could explain each of these gaps. An early lead still wins 77% to 88%.
-- **Still to improve:** a quarter to nearly a half of even matches pass 17 minutes and are settled by the embers, and first shots come within the first minute, not after three as the page imagines.
+- **Since spans stand at once and planks are twice as strong** (40 matches each): Ironwrights 26 to 14 Tallow (median 8.5 minutes), Ironwrights 20 to 20 Kitehands (8.2), Tallow 15 to 25 Kitehands (7.0). The Tallow Company looks a little weak. An early lead wins 70% to 78%. The first shots come within ten seconds or so, and the shortest matches take under three minutes.
+- **Still to improve,** as measured before that change: a quarter to nearly a half of even matches pass 17 minutes and are settled by the embers, and first shots come within the first minute, not after three as the page imagines.
 
 These are computers. No person has yet judged the balance.
 

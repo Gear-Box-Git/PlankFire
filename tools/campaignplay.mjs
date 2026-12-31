@@ -29,6 +29,8 @@ await page.goto(server.resolvedUrls.local[0]);
 await page.waitForFunction(() => window.plankfire);
 await page.evaluate(() => plankfire.hold(true));
 
+/** Put the tool away. With nothing in hand, Esc would pause the battle instead. */
+const putAway = async () => { if (await page.evaluate(() => plankfire.battle.tool)) await page.keyboard.press('Escape'); };
 if (what !== 'all') {
   await page.getByRole('button', { name: 'Campaign' }).click();
   await shot('list');
@@ -65,7 +67,7 @@ if (what !== 'all') {
         const w = plankfire.battle.world, to = w.state.map.halls[1].cells[1];
         return w.state.tiles.flatMap((t, c) => (t?.owner === 0 && !w.whyNotBuild(0, 'swivel', c) ? [c] : [])).sort((a, b) => w.dist(a, to) - w.dist(b, to))[0];
       });
-      if (spot !== undefined) { await page.keyboard.press('4'); await click(spot); await page.keyboard.press('Escape'); await run(3); continue; }
+      if (spot !== undefined) { await page.keyboard.press('1'); await click(spot); await putAway(); await run(3); continue; }
     }
     // Lay a span at the arrow, trying each piece in turn.
     const to = await arrow() ?? await page.evaluate(() => plankfire.battle.world.state.map.halls[1].cells[1]);
@@ -77,10 +79,10 @@ if (what !== 'all') {
       w.state.tiles.forEach((t, c) => { if (t || w.state.map.ground[c] >= 0 || ![0, 1, 2, 3].some(d => { const n = w.near(c, d); return n >= 0 && w.supply[0][n]; })) return; const d = w.dist(c, to); if (d < near) { near = d; best = c; } });
       return best;
     }, to);
-    for (const key of ['1', '2', '3']) {
+    for (const key of [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `Numpad${n}`)) {
       await page.keyboard.press(key);
       await click(at);
-      await page.keyboard.press('Escape');
+      await putAway();
       if (await page.evaluate(() => plankfire.battle.world.state.players[0].stats.laid) > before) break;
     }
     await run(5);
@@ -125,11 +127,11 @@ if (what !== 'first') {
     await page.mouse.move(...at);
     await run(0.1);
     await page.mouse.down(); await page.mouse.up();
-    await page.keyboard.press('Escape');
+    await putAway();
   };
   const find = f => page.evaluate(f);
   const gap = () => find(() => { const w = plankfire.battle.world; for (let x = 0; x < w.size; x++) { const c = 21 * w.size + x; if (w.state.map.ground[c] < 0 && !w.state.tiles[c] && w.supply[0][c - 1]) return x < 15 ? c : -1; } return -1; });
-  await press('1', await gap());
+  await press('Numpad1', await gap());
   let cut = false, pump = false;
   for (let i = 0; i < 150; i++) {
     if (await find(() => plankfire.battle.over || !plankfire.battle.story.current)) break;
@@ -144,10 +146,10 @@ if (what !== 'first') {
       check('the axe cuts a plank ahead of the fire', await page.evaluate(c => !plankfire.battle.world.state.tiles[c], ahead));
     } else if (!burning) {
       const at = await gap();
-      if (at >= 0) for (const k of ['1', '2', '3']) { await press(k, at); if (await gap() !== at) break; }
+      if (at >= 0) for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `Numpad${n}`)) { await press(k, at); if (await gap() !== at) break; }
       else if (cut && !pump) {
         const spot = await find(() => { const w = plankfire.battle.world; return w.state.tiles.findIndex((t, c) => t?.owner === 0 && !w.whyNotBuild(0, 'pump', c)); });
-        if (spot >= 0) { await press('8', spot); pump = true; await run(1); await shot('2-pump'); }
+        if (spot >= 0) { await press('5', spot); pump = true; await run(1); await shot('2-pump'); }
       }
     }
     await run(2);
@@ -165,9 +167,9 @@ if (what !== 'first') {
     if (!now || now === 'burn') break;
     if (now === 'perch') {
       const at = await find(() => plankfire.battle.story.current.point(plankfire.battle.story.stage).cell), laid = () => find(() => plankfire.battle.world.state.players[0].stats.laid), before = await laid();
-      for (const k of ['1', '2', '3']) { await press(k, at); if (await laid() > before) break; }
+      for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `Numpad${n}`)) { await press(k, at); if (await laid() > before) break; }
     } else if (now === 'post' && await find(() => plankfire.battle.world.state.players[0].timber >= 4 && !plankfire.battle.world.state.builds.some(b => b?.type === 'kite'))) {
-      await press('0', await find(() => plankfire.battle.story.current.point(plankfire.battle.story.stage).cell));
+      await press('7', await find(() => plankfire.battle.story.current.point(plankfire.battle.story.stage).cell));
     }
     await run(2);
   }

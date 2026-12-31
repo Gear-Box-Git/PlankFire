@@ -42,7 +42,7 @@ export type Msg =
   | { t: 'bye' };
 
 /** Two copies can only stay in step if they play by the same rules. Bump the number when the messages change. */
-export const RULES = 'net1-' + hash(JSON.stringify([rules, VARIANTS]));
+export const RULES = 'net2-' + hash(JSON.stringify([rules, VARIANTS]));
 
 function hash(text: string): string {
   let h = 2166136261;

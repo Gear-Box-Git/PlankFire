@@ -79,7 +79,7 @@ export class Stage {
     for (let i = 0; i < cells.length; i += 4) {
       const part = cells.slice(i, i + 4), id = s.nextId++;
       s.pieces[id] = { id, type: iron ? 'iron' : 'straight', owner, cells: part, slots: part.length, raised: false };
-      for (const c of part) s.tiles[c] = { iron, owner, piece: id, hp: iron ? TILE.iron : TILE.plank, liveAt: s.tick, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
+      for (const c of part) s.tiles[c] = { iron, owner, piece: id, hp: iron ? TILE.iron : TILE.plank, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
     }
     this.w.markStale();
   }

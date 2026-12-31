@@ -299,8 +299,8 @@ export class Sound {
       case 'ignite': this.hit('ignite', spot, { gap: 0.12 }); break;
       case 'douse': this.hit('douse', spot, { gap: 0.15 }); break;
       case 'fall': this.hit(e.iron ? 'fall_iron' : 'fall', spot, { gap: 0.07 }); break;
-      // One plank a second, as they go down.
-      case 'lay': e.cells.forEach((cell, i) => this.wait(i + 0.45, () => { if (this.world?.state.tiles[cell]) this.hit(e.iron ? 'hammer_iron' : 'hammer', this.spotOf?.(cell) ?? spot); })); break;
+      // The whole span at once, in one quick run of knocks.
+      case 'lay': e.cells.forEach((cell, i) => this.wait(i * 0.07, () => { if (this.world?.state.tiles[cell]) this.hit(e.iron ? 'hammer_iron' : 'hammer', this.spotOf?.(cell) ?? spot); })); break;
       case 'build': this.hit('thud', spot); for (const d of [0.5, 1.1]) this.wait(d, () => { if (this.world?.state.builds[e.cell]) this.hit('hammer', spot, { gain: 0.8, rate: 1.15 }); }); break;
       case 'lift': this.hit('winch', spot, { rate: e.raised ? 1 : 1.12 }); break;
       case 'splat': this.hit('squeak', spot, { gap: 0.1 }); break;

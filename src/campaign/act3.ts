@@ -96,7 +96,7 @@ export const ACT3: Mission[] = [
     goals: [
       {
         id: 'haul', text: 'Bring timber home', count: s => `${Math.min(HAUL, s.my.stats.hauled)} of ${HAUL}`, done: s => s.my.stats.hauled >= HAUL,
-        lesson: 'Your spans go down faster than theirs. Every wreck you reach early puts more trundlers on the road. Their trundlers can be stopped: a kite bomb makes one drop its load, and a burnt bridge stops them all.',
+        lesson: 'Every wreck you reach early puts more trundlers on the road. Their trundlers can be stopped: a kite bomb makes one drop its load, and a burnt bridge stops them all.',
       },
       { id: 'race', text: 'Do not let the Tallow Company get there first', count: s => `they have ${s.player(RIVAL).stats.hauled}`, done: s => s.my.stats.hauled >= HAUL },
     ],

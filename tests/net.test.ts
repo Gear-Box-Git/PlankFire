@@ -237,7 +237,7 @@ describe('coming in while a battle is on', () => {
     const eve = new Person(hub, 'eve', false);
     play(hub, 4);
     const forged = { ...a.world!.state, tick: 0 };
-    for (const msg of [{ t: 'whole', term: 99, state: forged, seats: a.match!.seats }, { t: 'seats', term: 99, seats: [] }, { t: 'whole' }, { t: 'tail', turns: [{ n: 5, orders: [[0, { do: 'discard', slot: 0 }]] }] }, { t: 'turn', turn: null }, { t: 'room', room: { kind: 'x' } }, null, 7])
+    for (const msg of [{ t: 'whole', term: 99, state: forged, seats: a.match!.seats }, { t: 'seats', term: 99, seats: [] }, { t: 'whole' }, { t: 'tail', turns: [{ n: 5, orders: [[0, { do: 'axe', cell: 0 }]] }] }, { t: 'turn', turn: null }, { t: 'room', room: { kind: 'x' } }, null, 7])
       eve.s.link.send(msg as object);
     b.s.link.send({ t: 'ack', n: -1e9 });
     b.s.link.send({ t: 'whole', term: 99, state: { ...a.world!.state, players: [{ timber: '<img>' }, {}] }, seats: a.match!.seats });

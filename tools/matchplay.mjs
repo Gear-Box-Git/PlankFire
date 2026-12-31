@@ -45,13 +45,12 @@ else {
 }
 await wake();
 
-const KEYS = { swivel: '4', longtom: '5', firepot: '6', palisade: '7', pump: '8', magazine: '9', kite: '0' };
+const KEYS = { swivel: '1', longtom: '2', firepot: '3', palisade: '4', pump: '5', magazine: '6', kite: '7' };
 let why = {}; // what lay under the pointer, for the report
 /** Give one order as a person would. Returns whether it came to what was wanted. */
 async function give(cmd) {
-  if (cmd.do === 'discard') { await button(`Swap span ${cmd.slot + 1} for 1 timber`).click(); return true; }
   if (cmd.do === 'give') { await page.getByRole('button', { name: /^Give/ }).click(); return true; }
-  if (cmd.do === 'lay') await page.keyboard.press(String(cmd.slot + 1));
+  if (cmd.do === 'lay') await page.keyboard.press(`Numpad${cmd.slot + 1}`);
   else if (cmd.do === 'build') await page.keyboard.press(KEYS[cmd.type]);
   else if (cmd.do !== 'lift') await page.keyboard.press(cmd.do === 'axe' ? 'x' : 't');
   const at = await page.evaluate(cmd => {
@@ -108,21 +107,20 @@ const planned = step => page.evaluate(([what, a, b, dir]) => {
     if (w.supply[w.team(me)][cell(b)]) return {};
     a = b;
   } else if (what === 'go' && w.supply[w.team(me)][cell(a)]) return { done: true };
-  // The span that comes nearest, once the last one is down.
-  if (s.players[me].timber < 1 || Object.values(s.pieces).some(p => p.owner === me && p.cells.some(c => (s.tiles[c]?.liveAt ?? 0) > s.tick))) return {};
+  // The span that comes nearest.
+  if (s.players[me].timber < 1) return {};
   const far = c => Math.abs(w.x(c) - a.x) + Math.abs(w.z(c) - a.z);
   let best = null, near = Infinity;
   for (let c = 0; c < w.size * w.size; c++) if (w.supply[w.team(me)][c]) near = Math.min(near, far(c));
-  s.players[me].hand.forEach((h, slot) => {
-    if (!h.piece) return;
-    for (let c = 0; c < w.size * w.size; c++) for (const f of fits(w, me, h.piece, c)) {
+  s.players[me].hand.forEach((piece, slot) => {
+    if (!piece) return;
+    for (let c = 0; c < w.size * w.size; c++) for (const f of fits(w, me, piece, c)) {
       if (f.cell !== c) continue;
       const d = Math.min(...f.cells.map(far));
-      if (d < near) { near = d; best = { do: 'lay', slot, variant: f.variant, cell: f.cell }; }
+      if (d < near) { near = d; best = { do: 'lay', slot, piece, variant: f.variant, cell: f.cell }; }
     }
   });
-  const held = s.players[me].hand.findIndex(h => h.piece);
-  return { cmd: best ?? (held >= 0 ? { do: 'discard', slot: held } : null) };
+  return { cmd: best };
 }, step);
 let resumed = false, n = 0;
 const missed = [], budget = Number(process.env.SECONDS ?? 270) * 1000;

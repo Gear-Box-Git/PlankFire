@@ -34,11 +34,12 @@ const duel = (extra: Partial<Setup['players'][number]> = {}, twist: Setup['twist
   World.create({ seed: 3, players: [{ company: 'ironwrights', ...extra }, { company: 'tallow' }], twist });
 
 describe('rules a mission may change', () => {
-  it('deals only the pieces allowed, and swaps them too', () => {
+  it('deals only the pieces allowed, every time', () => {
     const w = duel({ timber: 99, limits: { pieces: { straight: 0, elbow: 0, fork: 0, deck: 0, draw: 0 } } });
-    expect(w.state.players[0].hand.map(h => h.piece)).toEqual(['iron', 'iron', 'iron']);
-    expect(w.issue(0, { do: 'discard', slot: 0 })).toBe(true);
-    expect(w.state.players[0].hand[0].piece).toBe('iron');
+    for (let i = 0; i < 3; i++) {
+      expect(new Set(w.state.players[0].hand)).toEqual(new Set(['iron']));
+      for (let k = 0; k < 110; k++) w.step();
+    }
   });
   it('allows only the builds given', () => {
     const w = duel({ limits: { builds: ['pump'] } }), cell = w.state.tiles.findIndex((_, c) => !w.whyNotSite(0, 'pump', c));

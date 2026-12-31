@@ -15,7 +15,7 @@ const at = (w: World, x: number, z: number) => z * w.size + x;
 function planks(w: World, owner: number, cells: number[]) {
   const id = w.state.nextId++;
   w.state.pieces[id] = { id, type: 'straight', owner, cells, slots: 99, raised: false };
-  for (const c of cells) w.state.tiles[c] = { iron: false, owner, piece: id, hp: TILE.plank, liveAt: 0, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
+  for (const c of cells) w.state.tiles[c] = { iron: false, owner, piece: id, hp: TILE.plank, fire: -1, fuel: 0, wetUntil: 0, lifts: false };
   w.refresh();
 }
 function put(w: World, owner: number, type: BuildType, cell: number, dir: Dir = 0) {
