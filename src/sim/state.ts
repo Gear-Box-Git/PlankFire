@@ -109,6 +109,8 @@ export interface Limits {
 /** Rules that are different for everyone in this match, in place of the numbers in rules.ts. Times are in seconds. */
 export interface Twist {
   dryAt?: number; emberAt?: number; dewUntil?: number; scrap?: number;
+  /** Seconds for each timber a claimed island pays; 0 is none at all. */
+  rent?: number;
   /** Dark skies and rain, for the eye only. Lightning comes from the mission's script. */
   storm?: boolean;
 }
@@ -129,6 +131,9 @@ export interface Player {
   stats: { laid: number; built: number; hauled: number; lost: number; burnt: number };
 }
 
+/** Who holds an island (a player, or -1), who is taking it, and for how many ticks they have been at it. */
+export interface Claim { owner: number; by: number; done: number }
+
 /** The whole match. Plain data only: it is saved, hashed and compared as JSON. */
 export interface State {
   tick: number;
@@ -144,6 +149,7 @@ export interface State {
   trundlers: Trundler[];
   shots: Shot[];
   kites: Kite[];
+  claims: Claim[]; // by island
   winner: number; // team, or -1
 }
 
@@ -177,6 +183,8 @@ export type SimEvent =
   | { e: 'cut'; kite: number; cell: number; owner: number; by: number } // a kite is lost; `by` is -1 if its post went
   /** `heir` is the partner who takes over the bridges and guns, or -1 if they fall. */
   | { e: 'hallfell'; player: number; heir: number }
+  | { e: 'claim'; cell: number; owner: number; from: number } // an island is claimed, or set free (owner -1); `from` is who held it, or -1
+  | { e: 'contest'; cell: number; by: number; owner: number } // a rival begins to take a held island
   | { e: 'gift'; from: number; to: number; amount: number }
   | { e: 'bolt'; cell: number } // lightning, in a mission
   | { e: 'dry' }

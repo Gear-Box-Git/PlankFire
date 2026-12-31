@@ -1,5 +1,6 @@
 import { VARIANTS } from '../sim/pieces';
 import { next } from '../sim/rng';
+import { middle } from '../sim/claims';
 import { BUILDS, COMPANIES, FIRE, LAY, secs, type BuildType, type CompanyId } from '../sim/rules';
 import type { Build, Command, Dir } from '../sim/state';
 import type { World } from '../sim/world';
@@ -193,7 +194,7 @@ export class Captain {
     const pots = guns.filter(b => b.type === 'firepot').length, lobbers = foeGuns.filter(b => b.type === 'firepot');
     const kiteSite = kiteSites(w, this.player), watch = stringWatch(w, this.player);
     // While nobody is shooting at us, early timber is better spent on reaching the next wreck.
-    const fed = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[this.player][i.wreck.cell]).length;
+    const fed = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[this.player][i.wreck.cell] && w.heldAgainst(team, i.wreck.cell) < 0).length;
     const early = s.tick < secs(180) && !foeGuns.some(f => look.mine.some(m => look.reaches(f, m.cell))) ? (fed < 3 ? 0.15 : 0.5) : 1;
     let best: { cmd: Command & { do: 'build' }; score: number } | null = null;
 
@@ -210,7 +211,7 @@ export class Captain {
     // Bolder as the day wears on: once the wind turns, somebody has to go for the hall.
     const bold = 1 + Math.max(0, (w.dryAt > 0 ? Math.min(1.6, s.tick / w.dryAt) : 1) - 0.6) * 2.5;
     const hallWorth = (cell: number) => temper.nerve * bold * (0.75 + (1 - s.players[look.foeHalls.get(cell)!].hall / s.players[look.foeHalls.get(cell)!].full) * 1.25);
-    const burn = this.kindling(w, look);
+    const burn = this.kindling(w, look), stake = this.stakes(w, look);
 
     // Outward from home, so that equal choices fall the same way in every corner.
     for (const c of this.outward(w)) {
@@ -242,7 +243,7 @@ export class Captain {
         // Somebody has to stand guard where the enemy is coming.
         const company = guns.filter(g => w.dist(g.cell, c) < 4.5).length;
         const guard = look.away[c] <= 9 ? 2.2 / (1 + company * 1.2) : 0;
-        offer('swivel', c, 0, (value + guard * Math.min(1, time / 20)) * early + watch(c) - company * 0.25);
+        offer('swivel', c, 0, (value + (stake.get(s.map.ground[c]) ?? 0) + guard * Math.min(1, time / 20)) * early + watch(c) - company * 0.25);
         offer('kite', c, 0, (kiteSite(c) * early * stands(BUILDS.kite.hp)) / AHEAD);
 
         // Long Tom: down each line, the first thing standing, then what is behind it.
@@ -315,6 +316,21 @@ export class Captain {
       if (stores >= 9 && chain && heat < 1) offer('magazine', c, 0, stores * 0.22 - lobbers.length * 0.8);
     }
     return best;
+  }
+
+  /** What one gun would be worth on each island where it would keep a claim, or settle one: those with no gun of ours. */
+  private stakes(w: World, look: Survey): Map<number, number> {
+    const s = w.state, out = new Map<number, number>();
+    for (const i of s.map.islands) {
+      const c = s.claims[i.id], cell = middle(w, i);
+      if (i.home >= 0 || !w.supply[look.team][cell] || w.heldAgainst(look.team, cell) >= 0) continue;
+      if (look.guns.some(g => s.map.ground[g.cell] === i.id)) continue;
+      const worth = 1 + Math.min(3, (i.wreck?.timber ?? 0) * 0.06);
+      const pressed = (c.by >= 0 && w.hostile(c.by, this.player)) || s.players.some(p => p.alive && w.hostile(p.id, this.player) && w.home[p.id][cell]);
+      if (pressed) out.set(i.id, worth * 1.6);
+      else if (look.away[cell] <= 8) out.set(i.id, worth * 0.6);
+    }
+    return out;
   }
 
   /** What a pot of pitch would do to each rival cell, best first. */
@@ -416,13 +432,18 @@ export class Captain {
   private aims(w: World, look: Survey): { goals: number[]; weight: number }[] {
     const s = w.state, team = look.team, out: { goals: number[]; weight: number }[] = [];
     const wrecks = s.map.islands.filter(i => i.wreck && i.wreck.timber > 0);
-    const reached = wrecks.filter(i => w.home[this.player][i.wreck!.cell]);
+    const reached = wrecks.filter(i => w.home[this.player][i.wreck!.cell] && w.heldAgainst(team, i.wreck!.cell) < 0);
     // The nearest few are enough to choose from: a four-cornered map has twenty.
     const home = s.map.halls[this.player].cells[1];
     const unreached = wrecks.filter(i => !w.supply[team][i.wreck!.cell])
       .map(i => ({ i, d: this.nearest(w, i.wreck!.cell, team, home) })).sort((a, b) => a.d - b.d).slice(0, 6).map(o => o.i);
     const left = reached.reduce((sum, i) => sum + i.wreck!.timber, 0);
     for (const i of unreached) out.push({ goals: [i.wreck!.cell], weight: reached.length === 0 ? 9 : reached.length === 1 || left < 30 ? 4 : 1.8 });
+
+    // Any other island is worth a little: it pays its holder, and only they can stand guns on it.
+    const open = s.map.islands.filter(i => i.home < 0 && !i.wreck?.timber && s.claims[i.id].owner !== this.player && !w.supply[team][middle(w, i)])
+      .map(i => ({ i, d: this.nearest(w, middle(w, i), team, home) })).sort((a, b) => a.d - b.d).slice(0, 2);
+    if (reached.length) for (const { i } of open) out.push({ goals: [middle(w, i)], weight: 1.2 });
 
     // Guns that have been cut off: join them up again.
     const lost = look.guns.filter(g => g.owner === this.player && !w.supply[team][g.cell]);

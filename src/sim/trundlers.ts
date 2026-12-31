@@ -60,7 +60,7 @@ export function stepTrundlers(w: World) {
 const crewFor = (i: Island) => ECONOMY.perWreck * (i.wreck!.max >= MAPS.great ? 2 : 1);
 
 function wrecksInReach(w: World, player: number) {
-  return w.state.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[player][i.wreck.cell]);
+  return w.state.map.islands.filter(i => i.wreck && i.wreck.timber > 0 && w.home[player][i.wreck.cell] && w.heldAgainst(w.team(player), i.wreck.cell) < 0);
 }
 
 function spawn(w: World, p: Player) {
@@ -167,7 +167,7 @@ function move(w: World, t: Trundler) {
   }
   if (t.job?.kind === 'wreck') {
     const wreck = s.map.islands[t.job.island].wreck!;
-    if (t.cell === wreck.cell && wreck.timber > 0) {
+    if (t.cell === wreck.cell && wreck.timber > 0 && w.heldAgainst(team, t.cell) < 0) {
       t.load = Math.min(ECONOMY.load, wreck.timber);
       wreck.timber -= t.load;
       t.timer = secs(ECONOMY.loadTime);

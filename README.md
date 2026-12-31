@@ -18,9 +18,10 @@ The files are not signed, so Windows may say it does not recognise the app. Choo
 1. Pick one of your three spans and click in the sky beside your island. `R` turns it.
 2. Reach a shipwreck. Trundlers bring its timber home, and timber is your only money.
 3. Plant guns on your bridges and islands. They fire by themselves.
-4. Keep your line joined to your hall. Guns that are cut off have 10 shots left.
-5. Watch for fire. It takes the next plank every 3 seconds: cut ahead of it with the Axe, or keep a Pump close.
-6. Take the rival hall from 100 to 0.
+4. Hold islands. Keep a bridge to one for 6 seconds and it is yours: only you can build there and strip its wreck, and it pays a little timber. Leave a gun on it, or a rival can take it.
+5. Keep your line joined to your hall. Guns that are cut off have 10 shots left.
+6. Watch for fire. It takes the next plank every 3 seconds: cut ahead of it with the Axe, or keep a Pump close.
+7. Take the rival hall from 100 to 0.
 
 | Keys | |
 |---|---|

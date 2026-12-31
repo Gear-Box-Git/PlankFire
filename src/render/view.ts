@@ -3,6 +3,7 @@ import { colorOf, liveries, type Livery } from '../game/livery';
 import { BUILDS, ECONOMY, FIRE, MAPS, secs, TICKS } from '../sim/rules';
 import type { Build, Dir, SimEvent, Shot } from '../sim/state';
 import type { World } from '../sim/world';
+import { ClaimView } from './claims';
 import { Effects } from './fx';
 import { islandModel } from './islands';
 import { KiteView } from './kites';
@@ -33,6 +34,7 @@ export class BattleView {
   readonly gl: THREE.WebGLRenderer;
   readonly fx = new Effects();
   private kites = new KiteView();
+  private claims = new ClaimView();
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   /** The same camera without the shaking, so that a click lands where it was aimed even beside an explosion. */
   private steadyCamera = this.camera.clone();
@@ -67,7 +69,7 @@ export class BattleView {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.BasicShadowMap;
     this.screen = new Screen(this.gl);
-    this.scene.add(new THREE.HemisphereLight(0xb4c4ff, 0x8a6c58, 1.45), this.sun, this.sun.target, this.fx.group, this.kites.group, this.overlay);
+    this.scene.add(new THREE.HemisphereLight(0xb4c4ff, 0x8a6c58, 1.45), this.sun, this.sun.target, this.fx.group, this.kites.group, this.claims.group, this.overlay);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0012;
@@ -93,6 +95,7 @@ export class BattleView {
     this.shores = [];
     this.fx.clear();
     this.kites.clear();
+    this.claims.clear();
     this.shake = 0;
     this.ship = null; this.wrecks = []; this.halls = []; this.people = [];
     this.dress = liveries(w.state.players);
@@ -298,6 +301,7 @@ export class BattleView {
     this.drawShots(now);
     this.kites.draw(this.w, this.dress, dt);
     this.drawPlaces(dt);
+    this.claims.draw(this.w, this.dress, this.clock);
     this.fx.end(dt);
 
     // Keep the camera on whole pixels, so the picture does not shimmer as it moves.

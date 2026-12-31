@@ -151,8 +151,9 @@ export class Hud {
     for (const q of s.players) {
       const { side, label } = this.sides[q.id];
       const mood = q.hall <= 0 ? 'Burnt to the ground' : q.hall < q.full * 0.25 ? 'The hall is burning' : q.hall < q.full * 0.8 ? 'A cottage is burning' : COMPANIES[q.company].name;
+      const isles = s.claims.filter(c => c.owner === q.id).length;
       const title = side === 'me' ? 'Your hall' : this.named[q.id] ? escapeHtml(label) : `${label} hall`;
-      this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}</small><div class="bar"><i style="width:${(q.hall / q.full) * 100}%"></i></div>`);
+      this.set(this.halls[q.id], `<b>${title}</b>: ${Math.ceil(q.hall)}<small>${mood}${isles ? `<br>${isles} island${isles > 1 ? 's' : ''} held` : ''}</small><div class="bar"><i style="width:${(q.hall / q.full) * 100}%"></i></div>`);
       this.halls[q.id].classList.toggle('gone', !q.alive);
       const give = this.gives.get(q.id);
       if (give) { give.hidden = !q.alive || !p.alive || w.hostile(q.id, p.id); give.classList.toggle('poor', p.timber < GIFT); }

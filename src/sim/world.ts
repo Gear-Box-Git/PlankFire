@@ -7,6 +7,7 @@ import {
 } from './rules';
 import type { Build, Command, GameMap, Limits, Piece, Player, SimEvent, State, Tile, Twist } from './state';
 import { DX, DZ } from './state';
+import { stepClaims } from './claims';
 import { stepFire, ignite } from './fire';
 import { stepGuns, destroyBuild } from './guns';
 import { stepKites } from './kites';
@@ -56,7 +57,7 @@ export class World {
     const state: State = {
       tick: 0, twist: { ...setup.twist }, rng, nextId: 1, map, players,
       tiles: new Array(n).fill(null), builds: new Array(n).fill(null), scrap: new Array(n).fill(0),
-      pieces: {}, trundlers: [], shots: [], kites: [], winner: -1,
+      pieces: {}, trundlers: [], shots: [], kites: [], claims: map.islands.map(() => ({ owner: -1, by: -1, done: 0 })), winner: -1,
     };
     const w = new World(state);
     for (const p of players) {
@@ -118,6 +119,12 @@ export class World {
   closedTo(cell: number): number {
     const p = this.homeOf(cell);
     return p >= 0 && this.standing(this.team(p)) ? this.team(p) : -1;
+  }
+
+  /** The rival who holds the island a cell is on, or -1 if this team may use it as its own. */
+  heldAgainst(team: number, cell: number): number {
+    const g = this.state.map.ground[cell], owner = g < 0 ? -1 : this.state.claims[g].owner;
+    return owner >= 0 && this.team(owner) !== team ? owner : -1;
   }
 
   /** Whose hall stands on a cell, or -1. */
@@ -249,6 +256,7 @@ export class World {
   whyNotSite(team: number, type: BuildType, cell: number): string | null {
     const s = this.state;
     if (!this.supply[team][cell] || (s.map.ground[cell] < 0 && !this.tile(cell))) return 'Must be on your own bridge or an island you have reached';
+    if (this.heldAgainst(team, cell) >= 0) return 'A rival holds this island. Break their guns on it, and it can be yours';
     if (s.builds[cell]) return 'Something is already there';
     if (s.map.solid.includes(cell)) return 'No room here';
     if (BUILDS[type].gun && this.crowded(team, cell)) return `An island away from home holds ${LAND.guns} guns a side`;
@@ -435,6 +443,7 @@ export class World {
     stepGuns(this);
     stepKites(this);
     stepTrundlers(this);
+    stepClaims(this);
 
     if (s.tick === this.dryAt) this.events.push({ e: 'dry' });
     if (s.tick > this.emberAt && s.tick % secs(WIND.emberEvery) === 0)
@@ -485,7 +494,7 @@ export class World {
   /** A partner takes over the bridges, guns and timber of a fallen hall. */
   private bequeath(from: number, to: number) {
     const s = this.state;
-    for (const o of [...s.tiles, ...s.builds, ...Object.values(s.pieces), ...s.kites]) if (o && o.owner === from) o.owner = to;
+    for (const o of [...s.tiles, ...s.builds, ...Object.values(s.pieces), ...s.kites, ...s.claims]) if (o && o.owner === from) o.owner = to;
     s.players[to].timber += s.players[from].timber;
     s.players[from].timber = 0;
   }
